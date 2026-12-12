@@ -1,6 +1,5 @@
-import {readDocument,writeDocument,type Document} from '@umf/core';
 import {exerciseMiroBrowser} from './miro-browser.js';
-import {inspectVisual,editVisual,getVisual,exportVisual,importVisual,createVisualDocument,upgradeVisualDocument} from '../src';
+import {readVisualDocument,writeVisualDocument,inspectVisual,editVisual,getVisual,exportVisual,importVisual,createVisualDocument,upgradeVisualDocument} from '../src';
 import {runInterchangeBrowserChecks} from './interchange/browser-checks';
 import {runAnnotatedBrowserChecks} from './interchange/annotated-browser-checks';
 import {runPortableAdaptersBrowserChecks} from './portable-adapters-browser';
@@ -9,24 +8,20 @@ import {compilePresentation} from '../src/presentation/index';
 declare global {interface Window {visualResult?:unknown;visualStep?:string;}}
 let loggedStep='';
 const step=(name:string)=>{window.visualStep=name;const phase=name.split(' ')[0]??name;if(phase===loggedStep)return;loggedStep=phase;console.log('step '+name);};
-/** One admission, then the core serialization the visual read and write wrappers use. */
-function roundTrip(doc:Document,format:'json'|'yaml'):Document{return readDocument(writeDocument(doc,format),format);}
 try{
  step('fixtures');
  const fixtures=await fetch('/fixtures').then(r=>r.json()) as unknown[];
  let roundTrips=0;
- const admitted:Document[]=[];
  for(const [index,input] of fixtures.entries()){
   step(`fixtures ${index+1}/${fixtures.length}`);
-  const doc=readDocument(JSON.stringify(input),'json') as Document;
+  const doc=readVisualDocument(JSON.stringify(input),'json');
   const checked=inspectVisual(doc);
   if(!checked.valid||!checked.complete)throw Error('Incomplete fixture');
   for(const format of ['json','yaml'] as const){
-   const back=roundTrip(doc,format);
+   const back=readVisualDocument(writeVisualDocument(doc,format),format);
    if(JSON.stringify(back)!==JSON.stringify(doc))throw Error('Round trip mismatch');
    roundTrips++;
   }
-  admitted.push(doc);
  }
  step('reviews');
  const reviewedDefinitions=await fetch('/reviews').then(r=>r.json()) as unknown[];
@@ -34,12 +29,12 @@ try{
  const reviewedModelVersions=new Set<string>();
  for(const [index,input] of reviewedDefinitions.entries()){
   step(`reviews ${index+1}/${reviewedDefinitions.length}`);
-  const review=readDocument(JSON.stringify(input),'json') as Document;
+  const review=readVisualDocument(JSON.stringify(input),'json');
   const checked=inspectVisual(review);if(!checked.valid||!checked.complete)throw Error('Reviewed definition is not complete in the browser consumer.');
   const payload=getVisual(review);
   const reviewBefore=JSON.stringify(review);
   const modelVersion=review.vocabularies['umf.visual']?.version;if(modelVersion)reviewedModelVersions.add(modelVersion);
-  for(const format of ['json','yaml'] as const){const back=roundTrip(review,format);if(JSON.stringify(back)!==JSON.stringify(review))throw Error(`Reviewed definition ${format} round trip differs.`);reviewedRoundTrips++;}
+  for(const format of ['json','yaml'] as const){const back=readVisualDocument(writeVisualDocument(review,format),format);if(JSON.stringify(back)!==JSON.stringify(review))throw Error(`Reviewed definition ${format} round trip differs.`);reviewedRoundTrips++;}
   let compiledBackends=0;
   for(const backend of ['graphviz','mermaid','lini'] as const){
    const plan=compilePresentation(review,{backend,theme:'presentation/1'});
@@ -71,9 +66,9 @@ try{
   if(compiledBackends===0)throw Error('No reviewed backend qualified for the shared browser compiler.');
  }
  step('lifecycle');
- const lifecycleDocument=admitted.find(doc=>(doc.extensions?.['umf.visual'] as {id?:string}|undefined)?.id==='beacon-ticket-lifecycle');
- if(!lifecycleDocument)throw Error('Public lifecycle consumer fixture is missing.');
- const lifecycleBefore=JSON.stringify(lifecycleDocument),lifecycleVisual=getVisual(lifecycleDocument);
+ const lifecycleInput=fixtures.find(input=>(input as any)?.extensions?.['umf.visual']?.id==='beacon-ticket-lifecycle');
+ if(!lifecycleInput)throw Error('Public lifecycle consumer fixture is missing.');
+ const lifecycleDocument=readVisualDocument(JSON.stringify(lifecycleInput),'json'),lifecycleBefore=JSON.stringify(lifecycleDocument),lifecycleVisual=getVisual(lifecycleDocument);
  if(lifecycleVisual.form!=='lifecycle'||!lifecycleVisual.state)throw Error('Public lifecycle consumer fixture lost its lifecycle source.');
  for(const backend of ['graphviz','mermaid','lini'] as const){
   const plan=compilePresentation(lifecycleDocument,{backend,theme:'presentation/1'});
@@ -90,8 +85,7 @@ try{
   reviewedPresentationPlans++;
  }
  step('versioning');
- const doc=admitted[0];
- if(!doc)throw Error('Public browser fixture is missing.');
+ const doc=readVisualDocument(JSON.stringify(fixtures[0]),'json');
  const before=JSON.stringify(doc);
  const edited=editVisual(doc,v=>({...v,takeaway:'Browser consumer edit'}));
  if(getVisual(edited).takeaway!=='Browser consumer edit'||JSON.stringify(doc)!==before)throw Error('Atomic edit failure');
@@ -102,13 +96,12 @@ try{
  let refused=false;try{createVisualDocument(big);}catch{refused=true;}
  if(!refused)throw Error('Legacy size semantics changed');
  const modern=createVisualDocument(big,undefined,'1.1.0');
- const modernCheck=inspectVisual(modern);
- if(!modernCheck.valid||!modernCheck.advice.some(d=>d.code==='VISUAL_SPLIT'))throw Error('Opt-in size behavior failed');
+ if(!inspectVisual(modern).valid||!inspectVisual(modern).advice.some(d=>d.code==='VISUAL_SPLIT'))throw Error('Opt-in size behavior failed');
  const v12=createVisualDocument({id:'browser-ports-layout',kind:'flow',form:'network',question:'Which ports are connected?',nodes:[{id:'client',label:'Client',shape:'ellipse',ports:[{id:'out',side:'east'}]},{id:'store',label:'Store',shape:'cylinder',ports:[{id:'in',side:'west'}]}],edges:[{id:'request',from:'client',to:'store',fromPort:'out',toPort:'in'}],layout:{kind:'flow',direction:'LR',order:['client','store']}},undefined,'1.2.0');
- if(!inspectVisual(v12).complete||getVisual(roundTrip(v12,'yaml')).nodes?.[0]?.shape!=='ellipse')throw Error('1.2 browser model round trip failed');
+ if(!inspectVisual(v12).complete||getVisual(readVisualDocument(writeVisualDocument(v12,'yaml'),'yaml')).nodes?.[0]?.shape!=='ellipse')throw Error('1.2 browser model round trip failed');
  const tree13=createVisualDocument({id:'browser-tree',kind:'structure',form:'tree',question:'Which parts?',layout:{kind:'tree',direction:'bilateral',order:['root']},nodes:[{id:'root',label:'Root'},{id:'child',label:'Child',parent:'root',icon:'rocket'}]},undefined,'1.3.0');
  const sequence13=createVisualDocument({id:'browser-sequence',kind:'sequence',form:'lifelines',question:'What happens?',sequence:{participants:[{id:'a',label:'A'},{id:'b',label:'B',shape:'parallelogram'}],messages:[{id:'m',from:'a',to:'b',label:'call'}],notes:[{id:'note',text:'before call',participants:['a'],before:'m'}]}},undefined,'1.3.0');
- for(const value of [tree13,sequence13])if(!inspectVisual(value).complete||JSON.stringify(roundTrip(value,'yaml'))!==JSON.stringify(value))throw Error('1.3 browser model YAML round trip failed');
+ for(const value of [tree13,sequence13])if(!inspectVisual(value).complete||JSON.stringify(readVisualDocument(writeVisualDocument(value,'yaml'),'yaml'))!==JSON.stringify(value))throw Error('1.3 browser model YAML round trip failed');
  const early=createVisualDocument({id:'early',kind:'timeline',form:'milestones',question:'When?',timeline:{scale:{kind:'date'},events:[{id:'leap',label:'Leap',at:'0000-02-29'}]}},undefined,'1.1.0');
  if(!inspectVisual(early).valid)throw Error('Modern early-year date failed');
  const entity=createVisualDocument({id:'browser-entity',kind:'structure',form:'entities',question:'What refers?',nodes:[{id:'a',label:'A'},{id:'b',label:'B'}],structure:{entities:[{node:'a',fields:[{id:'stable',name:'key'}]},{node:'b',fields:[{name:'fk'}]}],references:[{id:'ref',from:{node:'a',fieldId:'stable'},to:{node:'b',field:'fk'},fromMultiplicity:{min:1,max:1},toMultiplicity:{min:2,max:5,text:'2..5'}}]}},undefined,'1.1.0');
@@ -121,7 +114,7 @@ try{
   messages:[{id:'draft',from:'author',to:'release',label:'Send the reviewed reply draft\nwith complete author context',kind:'call' as const},{id:'edit',from:'release',to:'editor',label:'Ask for wording edits',kind:'call' as const},{id:'approve',from:'editor',to:'reviewer',label:'Confirm the final language',kind:'call' as const},{id:'return',from:'reviewer',to:'author',label:'Return approval to the author',kind:'return' as const}],
  },steps:[{id:'prepare',title:'Prepare',focus:['author']},{id:'edit-step',title:'Edit',focus:['editor']},{id:'review-step',title:'Review',focus:['reviewer']},{id:'release-step',title:'Release',focus:['release']}]};
  const sequence14=createVisualDocument(sequence14Payload,'visual:browser-sequence-flat-native-primitives','1.4.0'),sequence14Before=JSON.stringify(sequence14),sequence14Plan=compilePresentation(sequence14,{backend:'lini',theme:'presentation/1'});
- if(!sequence14Plan.ok||!sequence14Plan.source)throw Error('Public 1.4.0 sequence presentation failed in the browser consumer.');
+ if(!sequence14Plan.ok||!sequence14Plan.source||!inspectVisual(sequence14).complete)throw Error('Public 1.4.0 sequence presentation failed in the browser consumer.');
  const sequence14Visual=getVisual(sequence14),sequence14Messages=sequence14Visual.sequence!.messages,sequence14Participants=sequence14Visual.sequence!.participants,sequence14ParticipantMaps=sequence14Plan.elementMap.filter(item=>item.kind==='participant'),sequence14LifelineMaps=sequence14Plan.elementMap.filter(item=>item.kind==='participant-lifeline'),sequence14MessageMaps=sequence14Plan.elementMap.filter(item=>item.kind==='message'),sequence14CaptionMaps=sequence14Plan.elementMap.filter(item=>item.kind==='message-caption');
  if(sequence14ParticipantMaps.length!==4||sequence14LifelineMaps.length!==4||sequence14MessageMaps.length!==sequence14Messages.length||sequence14CaptionMaps.length!==sequence14Messages.length)throw Error('Public sequence participant/lifeline/message/caption maps have incorrect counts.');
  for(const[index,participant]of sequence14Participants.entries()){
@@ -150,14 +143,14 @@ try{
   if(JSON.stringify(entityMaps.map(item=>item.logicalId))!==JSON.stringify(entities.map(item=>item.node))||JSON.stringify(referenceMaps.map(item=>item.logicalId))!==JSON.stringify(references.map(item=>item.id)))throw Error(`Public annotated entity maps changed entity/reference ownership for ${backend}.`);
   for(const annotation of visual.annotations??[]){const nativeText=backend==='mermaid'?annotation.text.replaceAll(' ','#32;'):annotation.text;if(!plan.source.includes(nativeText))throw Error(`Public annotated entity native source lost encoded annotation text for ${backend}/${annotation.id}.`);}
  }
- if(JSON.stringify(annotatedEntities)!==annotatedEntitiesBefore)throw Error('Public annotated entity compilation changed or invalidated its source document.');
+ if(!inspectVisual(annotatedEntities).complete||JSON.stringify(annotatedEntities)!==annotatedEntitiesBefore)throw Error('Public annotated entity compilation changed or invalidated its source document.');
  entity.vocabularies['umf.visual']!.version='1.0.0';
  if(inspectVisual(entity).complete)throw Error('Legacy validator interpreted new fields');
  step('wave2');
  const wave2=[];
- for(const [index,doc] of admitted.entries()){
-  step(`wave2 ${index+1}/${admitted.length}`);
-  const visual=getVisual(doc);
+ for(const [index,input] of fixtures.entries()){
+  step(`wave2 ${index+1}/${fixtures.length}`);
+  const doc=readVisualDocument(JSON.stringify(input),'json'),visual=getVisual(doc);
   const format=visual.kind==='sequence'?'mermaid':visual.kind==='flow'&&visual.groups?.length?'dot':undefined;
   if(!format)continue;
   const output=exportVisual(doc,{format,mode:'allow-reported-loss'});

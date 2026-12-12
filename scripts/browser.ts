@@ -32,21 +32,19 @@ const server=Bun.serve({hostname:'127.0.0.1',port:0,fetch(req){
 }});
 const browser=await chromium.launch({headless:true});
 try{
- const page=await browser.newPage();const errors:string[]=[];const started=Date.now();
+ const page=await browser.newPage();const errors:string[]=[];const started=Date.now();const steps:{name:string;at:number}[]=[];
  page.on('pageerror',error=>errors.push(String(error)));
- page.on('console',message=>{const text=message.text();if(message.type()==='error')errors.push(`console: ${text}`);else if(text.startsWith('step '))console.log(`${Date.now()-started}ms ${text}`);});
+ page.on('console',message=>{const text=message.text();if(message.type()==='error')errors.push(`console: ${text}`);else if(text.startsWith('step ')){const at=Date.now()-started;steps.push({name:text.slice(5),at});console.log(`${at}ms ${text}`);}});
  page.on('requestfailed',request=>errors.push(`request failed ${request.url()} ${request.failure()?.errorText??''}`.trim()));
  page.on('response',response=>{if(response.status()>=400)errors.push(`HTTP ${response.status()} ${response.url()}`);});
  await page.goto(server.url.href);
- // 72413ms here after each document is checked once. The rest is three backend
- // compiles per reviewed definition, one annotated export, import, replay and
- // stale refusal per example, then native Mermaid and Lini. GitHub ran bun test
- // 1.22× slower than this machine, so 60s does not hold.
- const timeout=120000;
+ const timeout=60000;
  try{await page.waitForFunction(()=>window.visualResult!==undefined,undefined,{timeout});}
  catch(error){
-  let step='(page did not answer)';
-  try{step=await page.evaluate(()=>window.visualStep??'(page has not started)');}catch{/* The page was still busy when the wait ended. */}
+  const atLimit=()=>[...steps].reverse().find(item=>item.at<=timeout)?.name??'(page has not started)';
+  let step=atLimit();
+  if(!steps.some(item=>item.at>timeout))try{step=await page.evaluate(()=>window.visualStep??'(page has not started)');}catch{/* The page was still busy when the wait ended. */}
+  if(steps.some(item=>item.at>timeout))step=atLimit();
   throw Error(`wait for visualResult timed out after ${timeout}ms at step ${step}${errors.length?`\n${errors.join('\n')}`:''}`,{cause:error});
  }
  console.log(`page ready in ${Date.now()-started}ms`);
