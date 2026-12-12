@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-import {createVisualDocument, getVisual, readVisualDocument, writeVisualDocument} from '../src/index.js';
+import {readDocument, writeDocument} from '@umf/core';
+import {createVisualDocument, getVisual} from '../src/index.js';
 import {createMiroDocument, readMiroDocument, writeMiroDocument, getMiroCapture, exportMiroVisual, importMiroVisual, readMiroBundle, writeMiroBundle} from '../src/adapters/miro/index.js';
 import {TestBoard} from './miro/fake-board.js';
 
@@ -14,7 +15,7 @@ export async function exerciseMiroBrowser() {
   const result = await importMiroVisual(board, readMiroBundle(writeMiroBundle(bundle)), source);
   if (getVisual(result.document).nodes![0]!.label !== 'Browser edited & saved' || getVisual(result.document).edges![0]!.to !== 'c') throw Error('Miro import lost native edits');
   for (const format of ['json', 'yaml'] as const) {
-    if (JSON.stringify(readVisualDocument(writeVisualDocument(result.document, format), format)) !== JSON.stringify(result.document)) throw Error('Miro edit serialization mismatch');
+    if (JSON.stringify(readDocument(writeDocument(result.document, format), format)) !== JSON.stringify(result.document)) throw Error('Miro edit serialization mismatch');
   }
   if ((await importMiroVisual(board, result.bundle, result.document)).changes.length) throw Error('Miro revision was not reusable');
   const native = createMiroDocument(result.capture);

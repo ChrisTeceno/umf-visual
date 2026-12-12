@@ -12,11 +12,15 @@ export async function runAnnotatedBrowserChecks(fixtures:unknown[]){
   const document=input as Document,visual=getVisual(document),format=['metric','timeline','comparison'].includes(visual.kind)?'lini':'dot',profile=`umf.visual.${format}.annotated/1` as const;
   const output=exportVisual(document,{format,profile});assert(output.ok&&output.text,'Strict annotated browser export failed: '+visual.id+' '+JSON.stringify(output.diagnostics));
   const imported=importVisual(output.text,{format,profile,id:'browser-context',question:'What survives?'});assert(imported.ok&&canonical(imported.document)===canonical(document),'Complete browser native readback differs: '+visual.id);
+  const retained={document:imported.document,source:imported.source};
+  const persisted=[] as any[];
   for(const persistence of ['json','yaml'] as const){
-   const pair=readJsonValue(writeJsonValue({document:imported.document,source:imported.source},persistence),persistence) as any;
-   const replay=exportVisual(pair.document,{format,profile,source:pair.source,original:true});assert(replay.ok&&replay.text===output.text,'Compound '+persistence+' source replay differs: '+visual.id);
-   pair.document.extensions['umf.visual'].question='Changed after persisted import';assert(!exportVisual(pair.document,{format,profile,source:pair.source,original:true}).ok,'Stale compound source replay accepted: '+visual.id);
+   const pair=readJsonValue(writeJsonValue(retained,persistence),persistence) as any;
+   assert(canonical(pair)===canonical(retained),'Compound '+persistence+' source persistence differs: '+visual.id);
+   persisted.push(pair);
   }
+  const replay=exportVisual(persisted[0].document,{format,profile,source:persisted[0].source,original:true});assert(replay.ok&&replay.text===output.text,'Compound json source replay differs: '+visual.id);
+  persisted[1].document.extensions['umf.visual'].question='Changed after persisted import';assert(!exportVisual(persisted[1].document,{format,profile,source:persisted[1].source,original:true}).ok,'Stale compound source replay accepted: '+visual.id);
   const updatedQuestion=visual.question+' (edited in native source)',oldValue=format==='dot'?quoteDotProfile('question = '+JSON.stringify(visual.question)):quoteLiniProfile(JSON.stringify(visual.question)),newValue=format==='dot'?quoteDotProfile('question = '+JSON.stringify(updatedQuestion)):quoteLiniProfile(JSON.stringify(updatedQuestion));
   const edited=output.text.replace(oldValue,newValue);assert(edited!==output.text,'Browser could not address the visible native question');
   const adopted=importVisual(edited,{format,profile,id:'edit-context',question:'edit-context'});assert(adopted.ok&&getVisual(adopted.document!).question===updatedQuestion,'Visible native question edit was not adopted: '+visual.id);
