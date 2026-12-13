@@ -32,7 +32,7 @@ authored views; the renderer MUST NOT invent arrows in a structure stack.
 package entry. It runs the one `inspectVisual`, then draws. Calls, accepted and
 refused documents, and drawings match 0.11.0, except pipes in Mermaid labels
 and provider ids such as `constructor`. The wording and detail of some
-diagnostics differ. A check takes about 180 ms, against 0 to 3 ms in 0.11.0.
+diagnostics differ. A check takes about 2 to 22 ms (by vocabulary version), against 0 to 3 ms in 0.11.0.
 Options select `backend: graphviz | mermaid | lini`,
 optional `direction: LR | TB` and `theme: presentation/1`. LR is the fallback
 when no qualified backend/form policy selects an implicit direction. Such a policy
