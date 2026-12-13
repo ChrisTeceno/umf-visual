@@ -30,6 +30,10 @@ export function miroRegistry(): Registry {
     catch (error) {return [{code: 'MIRO_NATIVE', severity: 'error' as const, path: context.path, message: String(error)}];}
   });
 }
+let sharedRegistry: Registry | undefined;
+export function sharedMiroRegistry(): Registry {
+  return sharedRegistry ??= miroRegistry();
+}
 function validateNative(value: unknown, document?: Document): MiroNativePayload {
   requireMiro(record(value) && value.sdk === '2' && ['capture-only', 'native-clipboard'].includes(String(value.reproduction)), 'NATIVE_EXTENSION', 'Expected Miro capture-only v1 payload');
   const capture = validateCapture(value.capture as MiroCapture);
@@ -65,7 +69,7 @@ export function attachMiroCapture(document: Document, capture: MiroCapture, mapp
   validateNative(payload);
   result.vocabularies[MIRO_NATIVE_EXTENSION] = {...declaration, version: MIRO_NATIVE_VERSION};
   (result.extensions ??= {})[MIRO_NATIVE_EXTENSION] = payload as unknown as Json;
-  const checked = validateDocument(result, miroRegistry());
+  const checked = validateDocument(result, sharedMiroRegistry());
   requireMiro(checked.valid, 'NATIVE_EXTENSION', JSON.stringify(checked.diagnostics));
   return result;
 }

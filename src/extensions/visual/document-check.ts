@@ -2,7 +2,7 @@
 import {copyJson, pointer, UmfError, validateDocument, type Diagnostic, type Registry, type Validation} from '@umf/core';
 
 /**
- * Public `copyJson` admits a value before native validation. umf-v0.10.18 names
+ * Public `copyJson` admits a value before native validation. umf-v0.10.19 names
  * each refusal of that value. `NON_JSON`, `CYCLE` and `NUMBER` keep the engine
  * message. `RESOURCE_LIMIT` becomes `LIMIT` at the engine path, or `CYCLE` when
  * the value repeats. Every other admission code becomes `NON_JSON` with the
