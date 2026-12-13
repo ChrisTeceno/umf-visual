@@ -2,7 +2,7 @@
 import {createHash} from 'node:crypto';
 import {readFile, readdir} from 'node:fs/promises';
 import {join, relative, sep} from 'node:path';
-import {describe, expect, test} from 'bun:test';
+import {beforeAll, describe, expect, test} from 'bun:test';
 import {exportVisual, inspectVisual, interchangeCapabilities, visualForms} from '../../src';
 import {createCatalogData} from '../../scripts/catalog/build';
 
@@ -18,9 +18,16 @@ async function jsonFixturePaths(directory: string): Promise<string[]> {
 }
 
 describe('visual interchange catalogue data', () => {
+  // One SDK pass over every fixture. The stability test builds the catalogue once more and compares it with this pass.
+  let catalog: Awaited<ReturnType<typeof createCatalogData>>;
+  let catalogJson = '';
+  beforeAll(async () => {
+    catalog = await createCatalogData();
+    catalogJson = JSON.stringify(catalog);
+  }, 60_000);
+
   // @covers US-095-AC1, US-095-AC8: all examples are discoverable and primary language definitions retain exact source/hash provenance.
   test('covers every checked-in visual fixture and all authored kind/form combinations', async () => {
-    const catalog = await createCatalogData();
     expect(catalog.schemaVersion).toBe(1);
     expect(catalog.items).toHaveLength(53);
     expect(catalog.language.schema.sourcePath).toBe('spec/extensions/visual/schema.json');
@@ -77,7 +84,6 @@ describe('visual interchange catalogue data', () => {
 
   // @covers US-095-AC2: rows are derived from actual facade exports with explicit status, diagnostics and identity maps.
   test('records exact fixture provenance and stable native export results', async () => {
-    const catalog = await createCatalogData();
     for (const item of catalog.items) {
       expect(['fixture', 'canary']).toContain(item.origin);
       expect(item.sourcePath).toMatch(/^fixtures\/(visual\/(forms|inventory)|catalog)\/[a-z0-9-]+\.json$/);
@@ -106,7 +112,6 @@ describe('visual interchange catalogue data', () => {
 
   // @covers US-095-AC7: refused targets retain diagnostics and never receive surrogate SVG output.
   test('keeps unsupported exports explicit and non-renderable in the data-only build', async () => {
-    const catalog = await createCatalogData();
     for (const item of catalog.items) for (const format of targetNames) {
       const target = item.targets[format];
       if (target.status === 'unsupported') {
@@ -119,7 +124,6 @@ describe('visual interchange catalogue data', () => {
 
   // @covers US-095-AC1, US-095-AC2: canaries distinguish strict support, reported loss and refusal.
   test('canaries exercise hostile labels, entity fields, and explicit projection-loss receipts', async () => {
-    const catalog = await createCatalogData();
     const flow = catalog.items.find(item => item.id === 'visual-catalog-canary-flow')!;
     const entities = catalog.items.find(item => item.id === 'visual-catalog-canary-entities')!;
     const supportedFlow = catalog.items.find(item => item.id === 'visual-catalog-canary-supported-flow')!;
@@ -142,10 +146,9 @@ describe('visual interchange catalogue data', () => {
 
   // @covers US-095-AC7: repeated data generation is canonical and contains no clock or checkout-local values.
   test('produces byte-stable catalogue data for unchanged fixtures', async () => {
-    const first = JSON.stringify(await createCatalogData());
     const second = JSON.stringify(await createCatalogData());
-    expect(second).toBe(first);
-    expect(first).not.toContain(`${process.cwd()}/`);
-    expect(first).not.toContain('generatedAt');
-  }, 90_000);
+    expect(second).toBe(catalogJson);
+    expect(second).not.toContain(`${process.cwd()}/`);
+    expect(second).not.toContain('generatedAt');
+  }, 60_000);
 });

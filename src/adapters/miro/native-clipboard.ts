@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 import {readDocument, writeDocument, validateDocument, type Document, type Json} from '@umf/core';
-import {attachMiroCapture, getMiroCapture, MIRO_NATIVE_EXTENSION, miroRegistry} from './native-extension.js';
+import {attachMiroCapture, getMiroCapture, MIRO_NATIVE_EXTENSION, sharedMiroRegistry} from './native-extension.js';
 import {requireMiro} from './json.js';
 import type {MiroCapture} from './types.js';
 import {validateMiroClipboard, type MiroNativeClipboard} from './clipboard-payload.js';
@@ -25,13 +25,13 @@ export function getMiroClipboard(document: Document): MiroNativeClipboard {
 }
 export function readMiroDocument(text: string, format: 'json' | 'yaml' = 'json'): Document {
   const document = readDocument(text, format);
-  const checked = validateDocument(document, miroRegistry());
+  const checked = validateDocument(document, sharedMiroRegistry());
   requireMiro(checked.valid, 'NATIVE_DOCUMENT', JSON.stringify(checked.diagnostics));
   getMiroCapture(document);
   return document;
 }
 export function writeMiroDocument(document: Document, format: 'json' | 'yaml' = 'json'): string {
-  const checked = validateDocument(document, miroRegistry());
+  const checked = validateDocument(document, sharedMiroRegistry());
   requireMiro(checked.valid, 'NATIVE_DOCUMENT', JSON.stringify(checked.diagnostics));
   getMiroCapture(document);
   return writeDocument(document, format);

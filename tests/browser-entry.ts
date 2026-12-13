@@ -5,11 +5,15 @@ import {runAnnotatedBrowserChecks} from './interchange/annotated-browser-checks'
 import {runPortableAdaptersBrowserChecks} from './portable-adapters-browser';
 import {runFullBrowserChecks} from './interchange/full-browser-checks';
 import {compilePresentation} from '../src/presentation/index';
-declare global {interface Window {visualResult?:unknown;}}
+declare global {interface Window {visualResult?:unknown;visualStep?:string;}}
+let loggedStep='';
+const step=(name:string)=>{window.visualStep=name;const phase=name.split(' ')[0]??name;if(phase===loggedStep)return;loggedStep=phase;console.log('step '+name);};
 try{
+ step('fixtures');
  const fixtures=await fetch('/fixtures').then(r=>r.json()) as unknown[];
  let roundTrips=0;
- for(const input of fixtures){
+ for(const [index,input] of fixtures.entries()){
+  step(`fixtures ${index+1}/${fixtures.length}`);
   const doc=readVisualDocument(JSON.stringify(input),'json');
   const checked=inspectVisual(doc);
   if(!checked.valid||!checked.complete)throw Error('Incomplete fixture');
@@ -19,10 +23,12 @@ try{
    roundTrips++;
   }
  }
+ step('reviews');
  const reviewedDefinitions=await fetch('/reviews').then(r=>r.json()) as unknown[];
  let reviewedRoundTrips=0,reviewedPresentationPlans=0;
  const reviewedModelVersions=new Set<string>();
- for(const input of reviewedDefinitions){
+ for(const [index,input] of reviewedDefinitions.entries()){
+  step(`reviews ${index+1}/${reviewedDefinitions.length}`);
   const review=readVisualDocument(JSON.stringify(input),'json');
   const checked=inspectVisual(review);if(!checked.valid||!checked.complete)throw Error('Reviewed definition is not complete in the browser consumer.');
   const payload=getVisual(review);
@@ -59,6 +65,7 @@ try{
   }
   if(compiledBackends===0)throw Error('No reviewed backend qualified for the shared browser compiler.');
  }
+ step('lifecycle');
  const lifecycleInput=fixtures.find(input=>(input as any)?.extensions?.['umf.visual']?.id==='beacon-ticket-lifecycle');
  if(!lifecycleInput)throw Error('Public lifecycle consumer fixture is missing.');
  const lifecycleDocument=readVisualDocument(JSON.stringify(lifecycleInput),'json'),lifecycleBefore=JSON.stringify(lifecycleDocument),lifecycleVisual=getVisual(lifecycleDocument);
@@ -77,6 +84,7 @@ try{
   if(!plan.source.includes('Path:')||JSON.stringify(lifecycleDocument)!==lifecycleBefore)throw Error(`Public lifecycle compile omitted path text or mutated source for ${backend}.`);
   reviewedPresentationPlans++;
  }
+ step('versioning');
  const doc=readVisualDocument(JSON.stringify(fixtures[0]),'json');
  const before=JSON.stringify(doc);
  const edited=editVisual(doc,v=>({...v,takeaway:'Browser consumer edit'}));
@@ -138,8 +146,10 @@ try{
  if(!inspectVisual(annotatedEntities).complete||JSON.stringify(annotatedEntities)!==annotatedEntitiesBefore)throw Error('Public annotated entity compilation changed or invalidated its source document.');
  entity.vocabularies['umf.visual']!.version='1.0.0';
  if(inspectVisual(entity).complete)throw Error('Legacy validator interpreted new fields');
+ step('wave2');
  const wave2=[];
- for(const input of fixtures){
+ for(const [index,input] of fixtures.entries()){
+  step(`wave2 ${index+1}/${fixtures.length}`);
   const doc=readVisualDocument(JSON.stringify(input),'json'),visual=getVisual(doc);
   const format=visual.kind==='sequence'?'mermaid':visual.kind==='flow'&&visual.groups?.length?'dot':undefined;
   if(!format)continue;
@@ -157,6 +167,16 @@ try{
   wave2.push({id:visual.id,format,retainedReplay:true,staleReplayRefused:true});
  }
  if(wave2.length!==16)throw Error('Expected 11 grouped flows and 5 sequences in browser');
+ step('interchange');
  const interchange=await runInterchangeBrowserChecks();
- window.visualResult={ok:true,fixtures:fixtures.length,roundTrips,reviewedDefinitions:reviewedDefinitions.length,reviewedRoundTrips,reviewedPresentationPlans,reviewedModelVersions:[...reviewedModelVersions],atomicEdit:true,versioning:{legacyFrozen:true,explicitUpgrade:true,modernSize:true,earlyDate:true,modernEntities:true,model12:true,model13:true},presentationPlans:presentationPlans.length,wave2,interchange,annotated:await runAnnotatedBrowserChecks(fixtures),full:runFullBrowserChecks(fixtures),miro:await exerciseMiroBrowser(),portableAdapters:await runPortableAdaptersBrowserChecks()};
+ step('annotated');
+ const annotated=await runAnnotatedBrowserChecks(fixtures);
+ step('full');
+ const full=runFullBrowserChecks(fixtures);
+ step('miro');
+ const miro=await exerciseMiroBrowser();
+ step('portable adapters');
+ const portableAdapters=await runPortableAdaptersBrowserChecks();
+ step('done');
+ window.visualResult={ok:true,fixtures:fixtures.length,roundTrips,reviewedDefinitions:reviewedDefinitions.length,reviewedRoundTrips,reviewedPresentationPlans,reviewedModelVersions:[...reviewedModelVersions],atomicEdit:true,versioning:{legacyFrozen:true,explicitUpgrade:true,modernSize:true,earlyDate:true,modernEntities:true,model12:true,model13:true},presentationPlans:presentationPlans.length,wave2,interchange,annotated,full,miro,portableAdapters};
 }catch(error){window.visualResult={ok:false,error:String(error)};}
