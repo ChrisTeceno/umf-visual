@@ -1,6 +1,6 @@
 # CONTRACT-083: Visual vocabulary
 
-**Profiles:** frozen `umf.visual` 1.0.0/1.1.0/1.2.0/1.3.0/1.4.0/1.5.0, plus additive 1.6.0 below. **Native representation:** UMF
+**Profiles:** frozen `umf.visual` 1.0.0/1.1.0/1.2.0/1.3.0/1.4.0/1.5.0/1.6.0, plus additive 1.7.0 below. **Native representation:** UMF
 JSON/YAML with the visual package registered. No renderer, layout or Mermaid output is claimed.
 
 ## Purpose

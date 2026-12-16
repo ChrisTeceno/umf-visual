@@ -1,12 +1,12 @@
 {
   "id": "umf.visual",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "coreVersion": "0.10.0",
   "description": "Renderer-neutral visual declarations: shared geometric shapes, named ports, relationships, walkthroughs and container layout intent; rendering themes remain separate",
   "schema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "urn:umf:visual:1.6.0",
-    "title": "UMF visual vocabulary 1.5.0",
+    "$id": "urn:umf:visual:1.7.0",
+    "title": "UMF visual vocabulary 1.7.0",
     "type": "object",
     "required": [
       "id",

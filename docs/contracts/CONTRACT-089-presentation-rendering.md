@@ -859,7 +859,7 @@ instead of `neato -n2` ignores the fixed positions and stacks the cards.
 
 `renderArchitectureSvg(document, {width?, compact?, showTitle?, staticColors?, transparentBackground?, edgeLabels?, showLegend?})`, exported by `/presentation`
 with `layoutArchitecture` and `renderArchitectureHtml`, draws a `flow/architecture`
-document (`umf.visual` 1.5.0 or 1.6.0) as a deterministic SVG with no native runtime and no
+document (`umf.visual` 1.5.0 to 1.7.0) as a deterministic SVG with no native runtime and no
 browser. It is not a `compilePresentation` backend: it returns the SVG, its size,
 the computed layout (boxes with optional internal `parts`, zones, routed wires,
 implicit foundation edges, and label pills), an element map for every
