@@ -513,6 +513,14 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
  // Re-check canvas width after final ordering: moving side-connected boxes adjacent can widen their inter-box pill gaps.
  for(let attempt=0;attempt<6;attempt++){const need=Math.max(0,...bandZones.map(bandNeed));if(need>W)W=Math.ceil(need/10)*10;if(placeBands())break;W+=40;}
  placeBands();
+ // `layout.order` is only a starting order; say so when the search moved away from it
+ for(const z of zoneById.values()){
+  const hint=groups.get(z.id)?.layout?.order;if(!hint)continue;
+  const kept=(ids:string[])=>{const want=hint.filter(id=>ids.includes(id));return ids.filter(id=>hint.includes(id)).every((id,i)=>id===want[i]);};
+  const kids=z.children.map(c=>c.id),own=z.boxes.map(b=>b.box.id);
+  if(!kept(kids)||!kept(own))warnings.push('Zone '+JSON.stringify(z.id)+' does not follow its layout.order; order: preserve (1.6.0) keeps it');
+  else if(!kept([...kids,...own]))warnings.push('Zone '+JSON.stringify(z.id)+' does not follow its layout.order; sub-zones are drawn before boxes');
+ }
 
  // ---- heights & internal parts ----------------------------------------------------------------------------------
  const layoutParts=(box:ArchBox,parts:VisualPart[],headerBlockH:number):{parts:ArchPartLayout[];totalH:number}=>{
