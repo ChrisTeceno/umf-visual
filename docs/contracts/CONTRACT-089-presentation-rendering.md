@@ -902,7 +902,8 @@ docked inspector. Its Close button, Escape, or Reset clears the selection.
 The standalone page first shows the whole width of the drawing with no sideways
 scrolling, at every window width. Zoom out, Zoom in, and Fit buttons stay in view above
 the drawing; a pinch, or Ctrl or Cmd with the wheel, zooms around the fingers or the
-pointer. The buttons keep the selected part in view, clear of the docked inspector, and
+pointer. The buttons keep the selected part or line, or what a
+selected invariant names, in view, clear of the docked inspector, and
 zoom around the middle of the visible drawing when nothing is selected or the reader has
 scrolled away from the selection. While the inspector is docked the card keeps
 its height and the drawing scrolls inside it, so the page and the buttons stay in place
@@ -931,6 +932,17 @@ Colors follow the page theme (the Light or Dark choice, else the system preferen
 Planned, decided, and unknown items keep dashed borders, and `forbidden` edges stay
 red and dashed. The slide title and subtitle are the view title and takeaway. Speaker
 notes list `view.omissions` and each node summary.
+In both modes a click, tap, or Enter on a line selects it, and the details show its
+label, ends, `summary`, `why`, `statusLabel`, `attributes[]`, `artifacts[]`, and links.
+Lines are not tab stops: from a focused component the arrow keys move along its visible
+lines and back to it. A line with `presentation: implicit` has no wire; it opens from
+the connection list of either component. The details of a component include its zones'
+`summary`, `detail`, `statusLabel`, `attributes[]`, and `artifacts[]`; the standalone
+overview lists every zone that has any. Selecting an invariant shows its `value`,
+`detail`, and scope, and highlights the components, parts, zones, and lines the scope
+names. The view's omissions list names the authored fields the page does not show
+(`source`, node and edge `evidence`, `icon`, ports, `routing`, and, in inline mode, the
+text of a zone with no component and a `question` the takeaway replaces).
 Both modes offer a maturity filter (one checkbox per stage present
 in the active view, with a live count; turning a stage off hides matching nodes,
 parts, edges, and edges that end on a hidden part, and collapses a zone whose nodes are all hidden), a compact-canvas
