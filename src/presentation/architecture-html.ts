@@ -401,7 +401,10 @@ body.arch-standalone #arch-clear{order:-1}
 .arch-flow-tabs{display:flex;flex-wrap:wrap;gap:6px}
 .arch-flow-btn{appearance:none;text-align:left;background:var(--arch-surface);border:1px solid var(--arch-border);color:var(--arch-fg);border-radius:8px;padding:6px 10px;font-size:12px;font-weight:500;cursor:pointer}
 .arch-flow-btn.is-active{border-color:var(--arch-primary);background:var(--arch-card);color:var(--arch-primary)}
-.arch-flow-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+.arch-flow-steps{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(220px,1fr);gap:8px;overflow-x:auto}
+.arch-step-nav{grid-column:1/-1;display:flex;gap:8px}
+.arch-step-nav .arch-btn{padding:8px 14px}
+.arch-step-nav .arch-btn:disabled{opacity:.5;cursor:default}
 .arch-step{text-align:left;appearance:none;background:var(--arch-surface);border:1px solid var(--arch-card-border);border-radius:8px;padding:8px 10px;color:var(--arch-fg);cursor:pointer;display:flex;gap:8px;align-items:flex-start}
 .arch-step:hover,.arch-step.is-active{border-color:var(--arch-primary)}
 .arch-step-num{min-width:22px;height:22px;padding:0 5px;border-radius:999px;background:var(--arch-primary);color:var(--arch-primary-fg);font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
@@ -453,8 +456,8 @@ const RUNTIME_SCRIPT=`(function(){
   function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
   function currentView(){return VIEWS[activeViewIndex];}
   function clearSelection(){selectedId=null;selectedEdgeId=null;hoveredId=null;}
-  /** A selected line keeps its highlight and details: picking one scrolls the drawing under a still pointer, and a box that passes it must not take over. */
-  function hoverHeld(){return Boolean(selectedEdgeId);}
+  /** A selected line and an active step keep their highlight and details: showing one scrolls the drawing under a still pointer, and a box that passes it must not take over. */
+  function hoverHeld(){return Boolean(selectedEdgeId||activeStepId);}
   function currentSvg(){return viewEls[activeViewIndex]?.querySelector('svg');}
   function findDrillIndex(target){return target?VIEWS.findIndex(v=>v.id===target||v.docId===target):-1;}
 
@@ -740,13 +743,13 @@ const RUNTIME_SCRIPT=`(function(){
     const down=shift('top','bottom',(under?bar.height+8:0)+12,area.floor-12);
     if(down)window.scrollBy(0,down);
   }
-  /** The boxes and line labels the highlight leaves lit, in the order ids names them. A named line counts as its label and its two boxes, label first. */
-  function litParts(ids){
+  /** The boxes and line labels the highlight leaves lit, in the order ids names them. A named line counts as its label and its two boxes: the label first, or for a walkthrough step the box it starts from. */
+  function litParts(ids,boxFirst){
     const view=currentView(),svg=currentSvg(),lit=new Map();
     for(const el of svg.querySelectorAll('.uxb-node:not(.is-dimmed):not(.is-hidden-maturity),.uxb-label.is-hit:not(.is-hidden-maturity)'))lit.set((el.dataset.edge?'line ':'box ')+(el.dataset.edge||el.dataset.id),el);
     const order=ids.flatMap(id=>{
       const line=view.edges.find(e=>e.id===id);
-      return line?['line '+id,'box '+line.from,'box '+line.to]:['box '+id];
+      return !line?['box '+id]:boxFirst?['box '+line.from,'line '+id,'box '+line.to]:['line '+id,'box '+line.from,'box '+line.to];
     });
     return [...new Set([...order.map(key=>lit.get(key)),...lit.values()])].filter(Boolean);
   }
@@ -761,13 +764,17 @@ const RUNTIME_SCRIPT=`(function(){
     for(let i=1;i<=200;i++)if(far(i)<far(near))near=i;
     return [{getClientRects:()=>[wire],getBoundingClientRect:()=>{const p=place(near);return new DOMRect(p.x-16,p.y-16,32,32);}}];
   }
-  /** The ids a selected rule is about. */
-  function pickedScope(){return currentView().invariants.find(i=>i.id===activeInvariantId)?.scope||[];}
-  /** What the reader picked: a box, a line, or everything a scope names. */
+  /** The ids a selected rule or the active walkthrough step is about. */
+  function pickedScope(){
+    const view=currentView();
+    if(activeInvariantId)return view.invariants.find(i=>i.id===activeInvariantId)?.scope||[];
+    return view.flows.find(f=>f.id===activeFlowId)?.steps.find(s=>s.id===activeStepId)?.focus||[];
+  }
+  /** What the reader picked: a box, a line, or everything a scope or a step names. */
   function pickedParts(){
     if(selectedId)return [...currentSvg().querySelectorAll('.uxb-node.is-selected')];
     if(selectedEdgeId)return lineParts(selectedEdgeId);
-    return pickedScope().length?litParts(pickedScope()):[];
+    return pickedScope().length?litParts(pickedScope(),Boolean(activeStepId)):[];
   }
 
   const zoomEl=document.getElementById('arch-zoom');
@@ -885,10 +892,31 @@ const RUNTIME_SCRIPT=`(function(){
     return Object.hasOwn(view.nodes,id)?view.nodes[id].label:edge?(edge.label?edge.label+' ('+lineEnds(view,edge)+')':lineEnds(view,edge)):owner?owner.label+' › '+owner.partLabels[id]:view.zones.find(z=>z.id===id)?.label||id;
   }
 
+  /** The active walkthrough step, or the walkthrough itself before its first step, with the buttons that move along it. */
+  function walkDetails(view){
+    const fl=view.flows.find(f=>f.id===activeFlowId);
+    if(!fl)return null;
+    const at=fl.steps.findIndex(s=>s.id===activeStepId),st=fl.steps[at];
+    const mark=st?(st.when?st.tag||st.when:'Step '+fl.steps.slice(0,at+1).filter(s=>!s.when).length):'Walkthrough';
+    const move=(step,label,off)=>'<button type="button" class="arch-btn" data-step-move="'+step+'"'+(off?' disabled':'')+'>'+label+'</button>';
+    return {badge:st?fl.title+' · '+mark:mark,title:st?st.title:fl.title,text:st?[st.caption]:[fl.goal,fl.summary],
+      nav:'<div class="arch-step-nav">'+(st?move(-1,'← Previous',at===0)+move(1,'Next →',at===fl.steps.length-1):move(1,'Start →',false))+'</div>'};
+  }
+  function moveStep(step){
+    const steps=currentView().flows.find(f=>f.id===activeFlowId)?.steps||[];
+    const next=steps[steps.findIndex(s=>s.id===activeStepId)+step];
+    if(!next)return;
+    activeStepId=next.id;clearSelection();
+    renderFlows();applyHighlight();syncQuery();reveal(...pickedParts());
+    const host=MODE==='inline'?detailStripEl:inspectorEl;
+    (host.querySelector('[data-step-move="'+step+'"]:not(:disabled)')||host.querySelector('[data-step-move]:not(:disabled)'))?.focus({preventScroll:true});
+  }
+
   function renderDetails(view,focusId){
     const n=focusId?view.nodes[focusId]:null;
     const line=!n&&selectedEdgeId?view.edges.find(e=>e.id===selectedEdgeId):null;
     const rule=!n&&!line&&activeInvariantId?view.invariants.find(i=>i.id===activeInvariantId):null;
+    const walk=!n&&!line&&!rule?walkDetails(view):null;
     const visEdges=view.edges.filter(e=>!edgeHidden(view,e));
     const partLabel=(id,part)=>view.nodes[id]?.partLabels[part]||part;
     const endName=(id,part)=>(view.nodes[id]?.label||id)+(part?' › '+partLabel(id,part):'');
@@ -904,6 +932,8 @@ const RUNTIME_SCRIPT=`(function(){
         const text=[line.summary,line.why].filter(Boolean).map(esc).join(' ');
         detailStripEl.innerHTML='<strong>'+esc(line.label||lineEnds(view,line))+'</strong> <span class="arch-badge">'+esc(edgeBadge(line))+'</span>'+(text?' '+text:'')
           +'<div style="margin-top:2px"><strong>Connects:</strong> '+esc(lineEnds(view,line))+'</div>'+moreText(line)+linkChips(line.links);
+      }else if(walk){
+        detailStripEl.innerHTML='<strong>'+esc(walk.title)+'</strong> <span class="arch-badge">'+esc(walk.badge)+'</span> '+walk.text.filter(Boolean).map(esc).join(' ')+walk.nav;
       }else if(!n){
         detailStripEl.textContent='Hover or click any component, or click a line, to trace its upstream and downstream relationships.';
       }else{
@@ -925,7 +955,7 @@ const RUNTIME_SCRIPT=`(function(){
     }
     if(MODE==='standalone'&&inspectorEl){
       const shown=inspectorEl.querySelector('.arch-insp-title')?.textContent,tall=inspectorEl.offsetHeight;
-      inspectorEl.classList.toggle('is-open',Boolean(selectedId||selectedEdgeId||activeInvariantId));
+      inspectorEl.classList.toggle('is-open',Boolean(selectedId||selectedEdgeId||activeInvariantId||activeFlowId));
       if(line){
         let html=inspectorHead(edgeBadge(line),line.label||lineEnds(view,line));
         for(const text of [line.summary,line.why])if(text)html+='<p class="arch-insp-desc">'+esc(text)+'</p>';
@@ -939,6 +969,8 @@ const RUNTIME_SCRIPT=`(function(){
           +(rule.value?'<p class="arch-insp-desc"><strong>'+esc(rule.value)+'</strong></p>':'')
           +(rule.detail?'<p class="arch-insp-desc">'+esc(rule.detail)+'</p>':'')
           +(rule.scope?.length?facet('Applies to',facetText(rule.scope.map(id=>nameOf(view,id)).join('; '))):'');
+      }else if(walk){
+        inspectorEl.innerHTML=inspectorHead(walk.badge,walk.title)+walk.text.filter(Boolean).map(text=>'<p class="arch-insp-desc">'+esc(text)+'</p>').join('')+walk.nav;
       }else if(!n){
         inspectorEl.innerHTML=inspectorHead('Overview',view.title)
           +'<p class="arch-insp-desc">'+esc(view.takeaway||view.question)+'</p>'
@@ -973,10 +1005,18 @@ const RUNTIME_SCRIPT=`(function(){
       if(canvasCard)inspectorEl.style.minHeight=n&&!inspectorEl.classList.contains('is-open')?tall+'px':'';
       sizePanel();
       if(cardHeight&&!inspectorEl.classList.contains('is-open'))sizeCard(0);
-      inspectorEl.querySelectorAll('[data-close-details]').forEach(btn=>btn.addEventListener('click',()=>{clearSelection();activeInvariantId=null;renderInvariants();applyHighlight();}));
+      inspectorEl.querySelectorAll('[data-close-details]').forEach(btn=>btn.addEventListener('click',()=>{
+        // closing a box or line opened during a walkthrough returns to its step
+        if(selectedId||selectedEdgeId)clearSelection();
+        else{activeInvariantId=null;activeFlowId=null;activeStepId=null;}
+        renderInvariants();renderFlows();applyHighlight();syncQuery();
+      }));
     }
     for(const host of [inspectorEl,detailStripEl])if(host)host.querySelectorAll('[data-edge-pick]').forEach(btn=>{
       btn.addEventListener('click',()=>{selectedEdgeId=null;pickEdge(btn.getAttribute('data-edge-pick'),true);});
+    });
+    for(const host of [inspectorEl,detailStripEl])if(host)host.querySelectorAll('[data-step-move]').forEach(btn=>{
+      btn.addEventListener('click',()=>moveStep(Number(btn.getAttribute('data-step-move'))));
     });
     document.querySelectorAll('[data-jump-view]').forEach(btn=>{
       btn.addEventListener('click',()=>setView(Number(btn.getAttribute('data-jump-view')),{pushTrail:true}));
@@ -1041,9 +1081,12 @@ const RUNTIME_SCRIPT=`(function(){
       btn.addEventListener('click',()=>{
         const sid=btn.getAttribute('data-step-pick');
         activeStepId=activeStepId===sid?null:sid;clearSelection();
-        renderFlows();applyHighlight();syncQuery();
+        renderFlows();applyHighlight();syncQuery();reveal(...pickedParts());
       });
     });
+    // keep the active card in sight when the row of steps is wider than the window
+    const card=activeStepId&&flowsContainer.querySelector('.arch-step.is-active');
+    if(card)card.parentElement.scrollLeft=card.offsetLeft-card.parentElement.offsetLeft;
   }
 
   function pickNode(el,id){
@@ -1234,6 +1277,7 @@ const RUNTIME_SCRIPT=`(function(){
   window.addEventListener('scroll',sizePanel,{passive:true});
   window.addEventListener('resize',sizePanel);
   setView(initialIndex,true);
+  reveal(...pickedParts());
 })();`;
 
 /** Render one or more `flow`/`architecture` documents into a self-contained, theme-aware interactive HTML page or inline widget. */
@@ -1282,7 +1326,7 @@ export function renderArchitectureHtml(input:Document|Document[],options:Archite
  const controls=`<div class="arch-bar">${viewTabs}<div class="arch-controls">${maturityMenu(primary.runtime)}<label class="arch-check"><input id="arch-toggle-internals" type="checkbox" checked /> Internals</label><label class="arch-check"><input id="arch-toggle-compact-canvas" type="checkbox" /> Compact canvas</label><div class="arch-theme" role="group" aria-label="Theme"><button type="button" class="arch-btn" data-theme="light" aria-pressed="false">Light</button><button type="button" class="arch-btn" data-theme="dark" aria-pressed="false">Dark</button><button type="button" class="arch-btn is-active" data-theme="system" aria-pressed="true">System</button></div><details class="arch-download" id="arch-download"><summary class="arch-btn">Download</summary><div class="arch-download-menu" role="menu"><button type="button" class="arch-btn" id="arch-download-svg" role="menuitem">Download SVG</button><button type="button" class="arch-btn" id="arch-download-png" role="menuitem">Download PNG</button><button type="button" class="arch-btn" id="arch-download-pptx" role="menuitem">Download PPTX</button></div></details><button type="button" id="arch-clear" class="arch-btn" hidden>Reset</button></div></div><nav id="arch-breadcrumbs" class="arch-breadcrumbs" aria-label="Drilldown path" hidden></nav>`;
  const canvas=`<div class="arch-canvas-card">${rendered.map((r,i)=>`<div class="arch-view${i===0?' is-active':''}" data-view-index="${i}">${r.svg.trim()}</div>`).join('')}</div>`;
  const main=mode==='standalone'
-  ?`<div class="arch-main"><div class="arch-canvas"><div id="arch-zoom" class="arch-zoom" role="group" aria-label="Zoom the drawing"><button type="button" class="arch-btn" data-zoom="out" aria-label="Zoom out">−</button><span class="arch-zoom-level" role="status">100%</span><button type="button" class="arch-btn" data-zoom="in" aria-label="Zoom in">+</button><button type="button" class="arch-btn" data-zoom="fit" aria-label="Fit the whole drawing">Fit</button></div>${canvas}</div><aside id="arch-inspector" class="arch-inspector" tabindex="-1" aria-live="polite"></aside></div><section id="arch-flows" class="arch-flows" hidden></section>`
+  ?`<section id="arch-flows" class="arch-flows" hidden></section><div class="arch-main"><div class="arch-canvas"><div id="arch-zoom" class="arch-zoom" role="group" aria-label="Zoom the drawing"><button type="button" class="arch-btn" data-zoom="out" aria-label="Zoom out">−</button><span class="arch-zoom-level" role="status">100%</span><button type="button" class="arch-btn" data-zoom="in" aria-label="Zoom in">+</button><button type="button" class="arch-btn" data-zoom="fit" aria-label="Fit the whole drawing">Fit</button></div>${canvas}</div><aside id="arch-inspector" class="arch-inspector" tabindex="-1" aria-live="polite"></aside></div>`
   :`${canvas}<div class="arch-detail-strip"><div id="arch-detail-text" class="arch-detail-text"></div></div>`;
 
  const script=RUNTIME_SCRIPT

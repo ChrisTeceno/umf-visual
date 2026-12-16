@@ -991,6 +991,84 @@ describe('architecture SVG',()=>{
    expect(paths('inline')).not.toContain('/groups/0/summary');
   });
  });
+ it('shows the walkthrough caption and its buttons with the drawing, and a passing pointer keeps the step',async()=>{
+  const page=renderArchitectureHtml([aiqEco(),aiqInt()],{mode:'standalone'});
+  expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+  const inline=renderArchitectureHtml(aiqInt(),{mode:'inline'});
+  expect(inline.ok).toBe(true);if(!inline.ok)throw new Error();
+  const flow=getVisual(aiqInt()).flows!.find(f=>f.id==='flow-agent-edit')!,steps=flow.steps;
+  const browser=await chromium.launch({headless:true});
+  try{
+   const tab=await browser.newPage({viewport:{width:1400,height:900}});
+   await tab.route('https://arch.test/**',route=>route.fulfill({contentType:'text/html',body:route.request().url().includes('inline')?inline.html:page.html}));
+   await tab.goto('https://arch.test/page.html?view=aiq-studio-internals');
+   const details=tab.locator('#arch-inspector'),query=(key:string)=>new URL(tab.url()).searchParams.get(key);
+   const lit=()=>tab.locator('.arch-view.is-active .uxb-node:not(.is-dimmed)').evaluateAll(els=>els.map(el=>el.getAttribute('data-id')));
+   await tab.locator('[data-flow-pick="flow-agent-edit"]').click();
+   expect(await details.innerText()).toContain(flow.title);
+   await details.locator('[data-step-move="1"]').click();
+   expect(query('step')).toBe(steps[0]!.id);
+   expect(await details.innerText()).toContain(steps[0]!.title);
+   expect(await details.locator('[data-step-move="-1"]').isDisabled()).toBe(true);
+   // the button keeps the focus, so Enter goes on
+   await tab.keyboard.press('Enter');
+   expect(query('step')).toBe(steps[1]!.id);
+   expect(await details.innerText()).toContain(steps[1]!.caption!);
+   const panel=(await details.boundingBox())!;
+   expect(panel.y).toBeGreaterThan(0);expect(panel.y+panel.height).toBeLessThanOrEqual(900);
+   const before=await lit(),dimmed=tab.locator('.arch-view.is-active .uxb-node.is-dimmed').first();
+   await dimmed.hover();
+   expect(await lit()).toEqual(before);
+   expect(await details.innerText()).toContain(steps[1]!.caption!);
+   // a step of a zoomed drawing scrolls to its first part and keeps the zoom
+   for(let i=0;i<5;i++)await tab.locator('[data-zoom="in"]').click({force:true});
+   const level=await tab.locator('.arch-zoom-level').textContent();
+   for(const move of ['1','-1']){
+    await details.locator('[data-step-move="'+move+'"]').click();
+    expect(await tab.locator('.arch-zoom-level').textContent()).toBe(level);
+    expect(await tab.evaluate(()=>{const c=document.querySelector('.arch-canvas-card')!.getBoundingClientRect();return [...document.querySelectorAll('.arch-view.is-active .uxb-node:not(.is-dimmed)')].some(el=>{const r=el.getBoundingClientRect();return r.left>=c.left&&r.right<=c.right&&r.top>=Math.max(0,c.top)&&r.bottom<=Math.min(innerHeight,c.bottom);});})).toBe(true);
+   }
+   // and the buttons keep what the step is about in view, on a phone too
+   await tab.locator('[data-zoom="fit"]').click();
+   for(const [width,height] of [[1400,900],[390,844]] as const){
+    await tab.setViewportSize({width,height});await tab.evaluate(()=>scrollTo(0,0));
+    // to the last step and back to the second
+    for(const move of [...steps.slice(2).map(()=>'1'),...steps.slice(2).map(()=>'-1')])for(const kind of [move,'in','in','in','in','fit']){
+     if(kind===move)await details.locator('[data-step-move="'+move+'"]').click();else await tab.locator('[data-zoom="'+kind+'"]').click({force:true});
+     const named=steps.find(s=>s.id===query('step'))!.focus[0]!,first=getVisual(aiqInt()).edges!.find(e=>e.id===named)?.from||named;
+     const seen=await tab.evaluate(first=>{
+      const card=document.querySelector('.arch-canvas-card')!.getBoundingClientRect(),panel=document.getElementById('arch-inspector')!.getBoundingClientRect(),floor=panel.left>=card.right?innerHeight:Math.min(innerHeight,panel.top);
+      // the whole first box of the step, or as much of it as there is room for
+      const top=Math.max(card.top,0),bottom=Math.min(card.bottom,floor);
+      const q=document.querySelector('.arch-view.is-active .uxb-node[data-id="'+first+'"]')!.getBoundingClientRect();
+      return Math.min(q.right,card.right)-Math.max(q.left,card.left)>=Math.min(q.width,card.width-24)-1&&Math.min(q.bottom,bottom)-Math.max(q.top,top)>=Math.min(q.height,bottom-top-24)-1;
+     },first);
+     expect([width,query('step'),kind,seen].join(' ')).toBe([width,query('step'),kind,true].join(' '));
+    }
+   }
+   await tab.setViewportSize({width:1400,height:900});await tab.evaluate(()=>scrollTo(0,0));
+   // a click still opens a box, and closing it returns to the step
+   await dimmed.click();
+   expect(await details.innerText()).not.toContain(steps[1]!.caption!);
+   await details.locator('[data-close-details]').click();
+   expect(await details.innerText()).toContain(steps[1]!.caption!);
+   await details.locator('[data-step-move="-1"]').click();
+   expect(query('step')).toBe(steps[0]!.id);
+   await details.locator('[data-close-details]').click();
+   expect(query('flow')).toBeNull();expect(query('step')).toBeNull();
+   // a link shared before this panel existed opens the same state
+   const link='?view=aiq-studio-internals&flow=flow-agent-edit&step='+steps.at(-1)!.id+'&internals=0&planned=1&hide=beta&details=0&theme=dark';
+   await tab.goto('https://arch.test/page.html'+link);
+   expect(Object.fromEntries(new URL(tab.url()).searchParams)).toEqual(Object.fromEntries(new URLSearchParams(link)));
+   expect(await details.innerText()).toContain(steps.at(-1)!.title);
+   expect(await details.locator('[data-step-move="1"]').isDisabled()).toBe(true);
+   await tab.goto('https://arch.test/inline.html?flow=flow-agent-edit&step='+steps[0]!.id);
+   const strip=tab.locator('#arch-detail-text');
+   expect(await strip.innerText()).toContain(steps[0]!.title);
+   await strip.locator('[data-step-move="1"]').click();
+   expect(await strip.innerText()).toContain(steps[1]!.title);
+  }finally{await browser.close();}
+ },45_000);
  it('filters maturity stages, opens source links, and compacts the canvas',async()=>{
   const ready=createVisualDocument({
    id:'maturity-links',kind:'flow',form:'architecture',title:'Maturity filter',question:'Which components are ready?',audience:'security',
