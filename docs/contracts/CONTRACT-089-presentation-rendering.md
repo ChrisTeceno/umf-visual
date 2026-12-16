@@ -879,6 +879,8 @@ Layout rules (normative for this renderer):
 2. Boxes of a band are ordered by barycentre sweeps and a deterministic search
    (fixed-seed restarts) so connected boxes overlap in x and lines do not cross.
    A group with `order: preserve` (1.6.0) keeps its authored left-to-right order.
+   A zone's `layout.order` is only the order the search starts from; when the drawing does
+   not follow it the layout lists a warning that points to `order: preserve`.
    Composite `node.parts[]` are laid out strictly inside their owning box. A
    `nodeId#partId` end (1.6.0) is aimed at that part, and the layout lists a
    warning when the drawn end does not single it out.

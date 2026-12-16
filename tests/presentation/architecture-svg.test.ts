@@ -22,9 +22,9 @@ const overlaps=(a:Rect,b:Rect,pad=0)=>a.x0<b.x1+pad&&b.x0<a.x1+pad&&a.y0<b.y1+pa
 const segments=(layout:ArchLayout)=>layout.routes.flatMap(r=>r.points.slice(1).map((q,i)=>({route:r,a:r.points[i]!,b:q})));
 const segRect=(s:{a:[number,number];b:[number,number]})=>rect(Math.min(s.a[0],s.b[0]),Math.min(s.a[1],s.b[1]),Math.abs(s.a[0]-s.b[0]),Math.abs(s.a[1]-s.b[1]));
 
-/** Every geometric rule the drawing promises, checked on any layout. */
-function expectClean(layout:ArchLayout,strict=true){
- if(strict)expect(layout.warnings).toEqual([]);
+/** Every geometric rule the drawing promises, checked on any layout. `warnings` are the only ones a strict layout may list. */
+function expectClean(layout:ArchLayout,strict=true,warnings:string[]=[]){
+ if(strict)expect(layout.warnings).toEqual(warnings);
  const boxes=layout.boxes.map(b=>({b,r:rect(b.x,b.y,b.w,b.h)}));
  // boxes never overlap, and lie inside their zone and inside the canvas
  for(const[i,p]of boxes.entries()){
@@ -323,7 +323,9 @@ describe('architecture SVG',()=>{
   expect(eco.svg).toContain('data-reveal="on-focus"');
   expect(eco.svg).toContain('data-edge="studio--batten"');
   expect(eco.svg).not.toContain('uxb-legend');
-  const intl=draw(aiqInt());wellFormed(intl.svg);expectClean(intl.layout,true);
+  const intl=draw(aiqInt());wellFormed(intl.svg);
+  // this fixture asks for an order in three zones that the search does not keep
+  expectClean(intl.layout,true,['surface','workers','backing'].map(zone=>'Zone "'+zone+'" does not follow its layout.order; order: preserve (1.6.0) keeps it'));
   expect(intl.layout.hasPlanned).toBe(true);
   expect(intl.svg).toContain('Planned / experimental link');
  });
@@ -1177,6 +1179,25 @@ describe('architecture SVG',()=>{
   expect(a.parts[0]!.x).toBe(a.parts[2]!.x);
   expect(result.layout.warnings.filter(w=>w.includes('anchor'))).toEqual(['Line "one" cannot show its anchor on part "p1" of "a"','Line "three" cannot show its anchor on part "p3" of "a"']);
   expect(result.approximations.map(a=>a.representation)).toEqual(expect.arrayContaining(result.layout.warnings));
+ });
+ it('warns when a zone does not follow its layout.order and points to order: preserve',()=>{
+  const shop=(order:string[],extra:{order?:'preserve'}={}):Visual=>({id:'hint',kind:'flow',form:'architecture',question:'q',
+   groups:[{id:'top',label:'Top',role:'zone',tier:1,order:'preserve'},{id:'low',label:'Low',role:'zone',tier:2,layout:{kind:'flow',order},...extra}],
+   nodes:[{id:'a',label:'A',group:'top'},{id:'b',label:'B',group:'top'},{id:'c',label:'C',group:'top'},{id:'x',label:'X',group:'low'},{id:'y',label:'Y',group:'low'},{id:'z',label:'Z',group:'low'}],
+   edges:[{id:'ax',from:'a',to:'x'},{id:'by',from:'b',to:'y'},{id:'cz',from:'c',to:'z'}]});
+  const run=(v:Visual)=>{const r=draw(createVisualDocument(v,'test:hint','1.6.0'));return {r,order:r.layout.boxes.filter(b=>b.zone==='low').sort((p,q)=>p.x-q.x).map(b=>b.id)};};
+  const moved=run(shop(['z','y','x'])),warning='Zone "low" does not follow its layout.order; order: preserve (1.6.0) keeps it';
+  expect(moved.order).toEqual(['x','y','z']);
+  expect(moved.r.layout.warnings).toEqual([warning]);
+  expect(moved.r.approximations.map(a=>a.representation)).toEqual([warning]);
+  expect(run(shop(['x','y','z'])).r.layout.warnings).toEqual([]);
+  const held=run(shop(['z','y','x'],{order:'preserve'}));
+  expect(held.order).toEqual(['z','y','x']);
+  expect(held.r.layout.warnings).toEqual([]);
+  // sub-zones come first in a zone whatever its order says
+  const mixed=shop(['x','y','z','sub'],{order:'preserve'});
+  mixed.groups!.push({id:'sub',label:'Sub',role:'zone',parent:'low'});mixed.nodes!.push({id:'s',label:'S',group:'sub'});
+  expect(run(mixed).r.layout.warnings).toEqual(['Zone "low" does not follow its layout.order; sub-zones are drawn before boxes']);
  });
  it('draws nested cloud zones in authored order and anchors a wire to a part',()=>{
   const node=(id:string,label:string,group:string,provider:string,extra:Record<string,unknown>={})=>({id,label,group,provider,...extra});
