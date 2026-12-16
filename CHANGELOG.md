@@ -3,6 +3,7 @@
 Releases are tagged `vX.Y.Z` and published as a GitHub Release (tarball + `SHA256SUMS`). The package is not on npm yet.
 
 ## Unreleased
+- Added `checkSourcePaths(document, {repository, revision})` in a new Node-only entry, `@documentdrivendx/umf-visual/source-paths`: an opt-in, advisory list of the `artifacts[]` paths that do not exist at a git revision. Text that does not read as a repository path is reported as not checked. The browser bundles are unchanged.
 - The architecture layout warns when a zone's `layout.order` was not followed and points to `order: preserve`. The drawing is unchanged.
 - While a walkthrough step is active, the architecture page shows its title and caption with Previous and Next buttons in the inspector (the detail strip in inline mode) and scrolls the drawing to the parts in focus. A passing pointer no longer replaces the step's highlight. The flow switcher is now above the drawing. Share links are unchanged.
 - A line on an interactive architecture page can be selected by click, tap, or keyboard, in both page modes. The details then show its label, ends, summary, reason, status label, attributes, source paths, and links, most of which were never displayed. Zone summaries and details and invariant details are shown too, an invariant whose scope names a line or a part highlights it, and authored fields the page still does not show are listed in the view's omissions. From a focused component the arrow keys move along its lines, so lines add no tab stops.
