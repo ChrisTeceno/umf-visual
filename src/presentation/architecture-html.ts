@@ -15,7 +15,7 @@ import {architecturePptxPayload,buildArchitecturePptx,type ArchitecturePptxPaylo
 import {ARCHITECTURE_MATURITY,MATURITY_MENU_LABEL,resolveArchitectureMaturity,architectureLinkTarget,type ArchitectureMaturity} from './architecture-maturity';
 
 export interface ArchitectureHtmlOptions {
- /** `'standalone'` (default): full page with header invariant pills, side inspector, and flow switcher. `'inline'`: flush compact widget with top bar and bottom detail strip. */
+ /** `'standalone'` (default): full page with header invariant pills, a drawing as wide as the window allows, an inspector beside it (below it in a narrow window), and flow switcher. `'inline'`: flush compact widget with top bar and bottom detail strip. */
  mode?:'inline'|'standalone';
  /** Nominal SVG canvas width (640..4000). Defaults to 920 in inline/compact mode, 1500 in standalone mode. */
  width?:number;
@@ -65,6 +65,8 @@ interface RuntimeView {
  pptx:ArchitecturePptxPayload;
 }
 
+/** Window width from which the standalone inspector is a column beside the drawing; below it the inspector is under the drawing. */
+const SIDE_PANEL_PX=1200;
 const MATURITY_CATALOG=ARCHITECTURE_MATURITY.map(id=>({id,label:MATURITY_MENU_LABEL[id]}));
 function runtimeLinks(links:VisualNode['links']|VisualEdge['links']):RuntimeLink[]|undefined {
  if(!links?.length)return;
@@ -263,8 +265,8 @@ body.theme-dark{
 *{box-sizing:border-box}
 body{margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--arch-fg);background:var(--arch-bg);line-height:1.45;-webkit-font-smoothing:antialiased}
 body.arch-inline{background:transparent}
-.arch-shell{max-width:1360px;margin:0 auto;padding:18px 20px;display:flex;flex-direction:column;gap:14px}
-body.arch-inline .arch-shell{max-width:none;padding:4px 0;gap:8px}
+.arch-shell{padding:18px 20px;display:flex;flex-direction:column;gap:14px}
+body.arch-inline .arch-shell{padding:4px 0;gap:8px}
 .arch-header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--arch-border)}
 .arch-header h1{margin:0;font-size:20px;font-weight:650;letter-spacing:-0.01em}
 .arch-header p{margin:4px 0 0;font-size:13px;color:var(--arch-muted);max-width:740px}
@@ -299,14 +301,15 @@ body.arch-inline .arch-shell{max-width:none;padding:4px 0;gap:8px}
 .arch-btn:hover{color:var(--arch-fg);border-color:var(--arch-primary)}
 .arch-btn.is-active{color:var(--arch-fg);border-color:var(--arch-primary)}
 .arch-btn[hidden]{display:none}
+/* the standalone Reset button keeps its room, so selecting something does not wrap the controls and move the drawing */
+body.arch-standalone #arch-clear[hidden]{display:inline-block;visibility:hidden}
 .arch-theme{display:inline-flex;gap:4px}
 .arch-download{position:relative}
 .arch-download>summary{list-style:none;cursor:pointer}
 .arch-download>summary::-webkit-details-marker{display:none}
 .arch-download-menu{position:absolute;z-index:5;top:calc(100% + 4px);right:0;display:flex;flex-direction:column;gap:4px;min-width:148px;padding:6px;border:1px solid var(--arch-border);border-radius:8px;background:var(--arch-card)}
 .arch-download-menu .arch-btn{width:100%;text-align:left}
-.arch-main{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
-@media (min-width:960px){.arch-main.has-inspector{grid-template-columns:minmax(0,2fr) minmax(270px,1fr)}}
+.arch-main{display:flex;flex-direction:column;gap:14px}
 .arch-canvas-card{background:var(--arch-card);border:1px solid var(--arch-border);border-radius:12px;padding:10px;overflow-x:auto}
 .arch-canvas-card.is-overview .uxb-part{display:none}
 .arch-breadcrumbs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;color:var(--arch-muted);padding:4px 2px}
@@ -334,8 +337,17 @@ body.arch-inline .arch-view svg{min-width:620px}
 .uxb-node.is-selected .uxb-node-frame{stroke:var(--arch-primary)!important;stroke-width:2.6px!important}
 .uxb-node.has-drilldown:hover .uxb-node-frame{stroke:var(--arch-primary)!important}
 .uxb-edge.is-hit path{stroke-width:2.4px!important}
-.arch-inspector{background:var(--arch-card);border:1px solid var(--arch-border);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;font-size:12.5px}
-.arch-insp-head{padding-bottom:8px;border-bottom:1px solid var(--arch-card-border)}
+.arch-inspector{background:var(--arch-card);border:1px solid var(--arch-border);border-radius:12px;padding:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px;align-items:start;font-size:12.5px}
+@media (max-width:${SIDE_PANEL_PX-.02}px){.arch-inspector.is-open{position:sticky;bottom:8px;z-index:4;max-height:40vh;overflow-y:auto;box-shadow:0 -6px 24px rgba(15,20,25,.16)}}
+@media (min-width:${SIDE_PANEL_PX}px){
+/* the column and the scrollbar keep their room, so selecting something does not resize the drawing */
+html:has(body.arch-standalone){scrollbar-gutter:stable}
+body.arch-standalone .arch-main{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,24vw,380px);align-items:start}
+.arch-inspector{grid-template-columns:minmax(0,1fr);position:sticky;top:8px;max-height:var(--arch-panel-max,calc(100vh - 16px));overflow-y:auto}
+body.arch-standalone #arch-clear{order:-1}
+}
+.arch-insp-head,.arch-insp-desc{grid-column:1/-1}
+.arch-insp-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--arch-card-border)}
 .arch-badge{display:inline-block;padding:2px 7px;border-radius:5px;font-size:11px;font-weight:600;background:var(--arch-surface);border:1px solid var(--arch-border);color:var(--arch-primary)}
 .arch-insp-title{margin:6px 0 0;font-size:15px;font-weight:650}
 .arch-insp-desc{margin:0;color:var(--arch-muted);line-height:1.5}
@@ -645,6 +657,25 @@ const RUNTIME_SCRIPT=`(function(){
     renderDetails(view,focusId);
   }
 
+  /** Bring a part into view. Under the drawing the open panel is docked over the bottom of the window, so the part has to clear it. */
+  function reveal(el){
+    if(!el||!inspectorEl||!canvasCard)return;
+    const box=el.getBoundingClientRect(),panel=inspectorEl.getBoundingClientRect(),beside=panel.left>=canvasCard.getBoundingClientRect().right;
+    const limit=(beside?window.innerHeight:Math.min(window.innerHeight,panel.top))-12;
+    const down=Math.min(box.bottom-limit,box.top-12);
+    if(down>0)window.scrollBy(0,down);
+  }
+  /** Beside the drawing the panel ends at the bottom of the window, wherever the page is scrolled to, and scrolls inside itself. */
+  function sizePanel(){
+    if(!inspectorEl||!canvasCard)return;
+    const top=Math.max(8,canvasCard.getBoundingClientRect().top);
+    inspectorEl.style.setProperty('--arch-panel-max',Math.max(240,window.innerHeight-top-8)+'px');
+  }
+  function inspectorHead(badge,title){
+    return '<div class="arch-insp-head"><div><span class="arch-badge">'+esc(badge)+'</span><h2 class="arch-insp-title">'+esc(title)+'</h2></div>'
+      +(inspectorEl.classList.contains('is-open')?'<button type="button" class="arch-btn" data-close-details>Close</button>':'')+'</div>';
+  }
+
   function renderDetails(view,focusId){
     const n=focusId?view.nodes[focusId]:null;
     const visEdges=view.edges.filter(e=>!edgeHidden(view,e));
@@ -676,14 +707,16 @@ const RUNTIME_SCRIPT=`(function(){
       }
     }
     if(MODE==='standalone'&&inspectorEl){
+      const shown=inspectorEl.querySelector('.arch-insp-title')?.textContent,tall=inspectorEl.offsetHeight;
+      inspectorEl.classList.toggle('is-open',Boolean(selectedId));
       if(!n){
-        inspectorEl.innerHTML='<div class="arch-insp-head"><span class="arch-badge">Overview</span><h2 class="arch-insp-title">'+esc(view.title)+'</h2></div>'
+        inspectorEl.innerHTML=inspectorHead('Overview',view.title)
           +'<p class="arch-insp-desc">'+esc(view.takeaway||view.question)+'</p>'
           +'<div class="arch-facet"><div class="arch-facet-label">How to explore</div><p class="arch-facet-val">Click any component to inspect its role, dependencies, attributes, and owning artifacts. Hover to trace 1-hop connections.</p></div>'
           +(view.omissions.length?'<div class="arch-omissions"><strong>Omissions:</strong> '+view.omissions.map(esc).join(' ')+'</div>':'');
       }else{
         const badge=[n.maturity?stageLabel(n.maturity):'',n.statusLabel||[n.provider,n.role,n.status].filter(Boolean).join(' · ')].filter(Boolean).join(' · ')||'Component';
-        let html='<div class="arch-insp-head"><span class="arch-badge">'+esc(badge)+'</span><h2 class="arch-insp-title">'+esc(n.label)+'</h2></div>';
+        let html=inspectorHead(badge,n.label);
         if(n.summary||n.detail)html+='<p class="arch-insp-desc">'+esc(n.summary||n.detail)+'</p>';
         if(linksHtml)html+='<div class="arch-facet"><div class="arch-facet-label">Sources</div>'+linksHtml+'</div>';
         for(const attr of (n.attributes||[])){
@@ -704,6 +737,11 @@ const RUNTIME_SCRIPT=`(function(){
         }
         inspectorEl.innerHTML=html;
       }
+      if(inspectorEl.querySelector('.arch-insp-title')?.textContent!==shown)inspectorEl.scrollTop=0;
+      // shorter details under a pointer must not shorten the page and move the drawing
+      if(canvasCard)inspectorEl.style.minHeight=n&&!inspectorEl.classList.contains('is-open')?tall+'px':'';
+      sizePanel();
+      inspectorEl.querySelectorAll('[data-close-details]').forEach(btn=>btn.addEventListener('click',()=>{selectedId=null;hoveredId=null;applyHighlight();}));
     }
     document.querySelectorAll('[data-jump-view]').forEach(btn=>{
       btn.addEventListener('click',()=>setView(Number(btn.getAttribute('data-jump-view')),{pushTrail:true}));
@@ -773,6 +811,12 @@ const RUNTIME_SCRIPT=`(function(){
     });
   }
 
+  function pickNode(el,id){
+    selectedId=selectedId===id?null:id;activeInvariantId=null;
+    renderInvariants();applyHighlight();
+    if(selectedId)reveal(el);
+  }
+
   function bindSvg(svg,viewIndex){
     const view=VIEWS[viewIndex];
     svg.querySelectorAll('.uxb-node').forEach(node=>{
@@ -786,10 +830,10 @@ const RUNTIME_SCRIPT=`(function(){
       }
       node.setAttribute('tabindex','0');
       node.setAttribute('role','button');
-      node.addEventListener('mouseenter',()=>{hoveredId=id;applyHighlight();});
-      node.addEventListener('mouseleave',()=>{hoveredId=null;applyHighlight();});
-      node.addEventListener('click',()=>{selectedId=selectedId===id?null:id;activeInvariantId=null;applyHighlight();});
-      node.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();selectedId=selectedId===id?null:id;applyHighlight();}});
+      node.addEventListener('pointerenter',ev=>{if(ev.pointerType==='touch')return;hoveredId=id;applyHighlight();});
+      node.addEventListener('pointerleave',ev=>{if(ev.pointerType==='touch')return;hoveredId=null;applyHighlight();});
+      node.addEventListener('click',()=>pickNode(node,id));
+      node.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();pickNode(node,id);}});
     });
   }
 
@@ -866,6 +910,8 @@ const RUNTIME_SCRIPT=`(function(){
   if(clearBtn)clearBtn.addEventListener('click',()=>{selectedId=null;hoveredId=null;activeFlowId=null;activeStepId=null;activeInvariantId=null;renderInvariants();renderFlows();applyHighlight();syncQuery();});
   document.addEventListener('keydown',ev=>{if(ev.key==='Escape'){selectedId=null;hoveredId=null;activeFlowId=null;activeStepId=null;activeInvariantId=null;renderInvariants();renderFlows();applyHighlight();syncQuery();}});
   /*__PPTX_CLICK__*/
+  window.addEventListener('scroll',sizePanel,{passive:true});
+  window.addEventListener('resize',sizePanel);
   setView(initialIndex,true);
 })();`;
 
@@ -915,7 +961,7 @@ export function renderArchitectureHtml(input:Document|Document[],options:Archite
  const controls=`<div class="arch-bar">${viewTabs}<div class="arch-controls">${maturityMenu(primary.runtime)}<label class="arch-check"><input id="arch-toggle-internals" type="checkbox" checked /> Internals</label><label class="arch-check"><input id="arch-toggle-compact-canvas" type="checkbox" /> Compact canvas</label><div class="arch-theme" role="group" aria-label="Theme"><button type="button" class="arch-btn" data-theme="light" aria-pressed="false">Light</button><button type="button" class="arch-btn" data-theme="dark" aria-pressed="false">Dark</button><button type="button" class="arch-btn is-active" data-theme="system" aria-pressed="true">System</button></div><details class="arch-download" id="arch-download"><summary class="arch-btn">Download</summary><div class="arch-download-menu" role="menu"><button type="button" class="arch-btn" id="arch-download-svg" role="menuitem">Download SVG</button><button type="button" class="arch-btn" id="arch-download-png" role="menuitem">Download PNG</button><button type="button" class="arch-btn" id="arch-download-pptx" role="menuitem">Download PPTX</button></div></details><button type="button" id="arch-clear" class="arch-btn" hidden>Reset</button></div></div><nav id="arch-breadcrumbs" class="arch-breadcrumbs" aria-label="Drilldown path" hidden></nav>`;
  const canvas=`<div class="arch-canvas-card">${rendered.map((r,i)=>`<div class="arch-view${i===0?' is-active':''}" data-view-index="${i}">${r.svg.trim()}</div>`).join('')}</div>`;
  const main=mode==='standalone'
-  ?`<div class="arch-main has-inspector">${canvas}<aside id="arch-inspector" class="arch-inspector" aria-live="polite"></aside></div><section id="arch-flows" class="arch-flows" hidden></section>`
+  ?`<div class="arch-main">${canvas}<aside id="arch-inspector" class="arch-inspector" aria-live="polite"></aside></div><section id="arch-flows" class="arch-flows" hidden></section>`
   :`${canvas}<div class="arch-detail-strip"><div id="arch-detail-text" class="arch-detail-text"></div></div>`;
 
  const script=RUNTIME_SCRIPT

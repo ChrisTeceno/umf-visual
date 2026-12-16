@@ -674,6 +674,56 @@ describe('architecture SVG',()=>{
    }
   }finally{await browser.close();}
  },30_000);
+ it('keeps the inspector beside the drawing in a wide window and docks it under the drawing in a narrow one',async()=>{
+  const page=renderArchitectureHtml(portal(),{mode:'standalone'});
+  expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+  const browser=await chromium.launch({headless:true});
+  try{
+   const open=async(width:number,height=900)=>{const tab=await browser.newPage({viewport:{width,height}});await tab.setContent(page.html,{waitUntil:'load'});return tab;};
+   const measure=(tab:Awaited<ReturnType<typeof open>>)=>tab.evaluate(()=>{
+    const card=document.querySelector('.arch-canvas-card')!.getBoundingClientRect(),panel=document.getElementById('arch-inspector')!,at=panel.getBoundingClientRect(),box=document.querySelector('.uxb-node[data-id="cms"]')!.getBoundingClientRect();
+    return {drawing:document.querySelector('.arch-view svg')!.getBoundingClientRect().width,pageScrolls:document.documentElement.scrollWidth>innerWidth,beside:at.left>=card.right,below:at.top>=card.bottom,free:document.body.getBoundingClientRect().width-card.width-at.width,
+     panelTop:at.top,panelBottom:at.bottom,panelHeight:at.height,panelScrolls:panel.scrollHeight>panel.clientHeight,boxPlace:[Math.round(box.left+scrollX),Math.round(box.top+scrollY)],boxBottom:box.bottom};
+   });
+   for(const width of [1200,1280,1440,1920,2560]){
+    const tab=await open(width),before=await measure(tab);
+    expect(before.beside).toBe(true);expect(before.pageScrolls).toBe(false);
+    // margins and the gap are all that is left over
+    expect(before.free).toBeLessThanOrEqual(54);
+    await tab.locator('.uxb-node[data-id="cms"]').click();
+    const after=await measure(tab);
+    expect(after.drawing).toBe(before.drawing);expect(after.boxPlace).toEqual(before.boxPlace);
+    await tab.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));
+    await tab.waitForFunction(()=>document.getElementById('arch-inspector')!.getBoundingClientRect().bottom<=innerHeight);
+    expect((await measure(tab)).panelBottom).toBeGreaterThan(0);
+    await tab.close();
+   }
+   // a long text scrolls inside the column, which still ends at the bottom of the window
+   const long=await open(1280,600);
+   await long.evaluate(()=>{document.getElementById('arch-inspector')!.insertAdjacentHTML('beforeend','<div style="height:2000px"></div>');});
+   const tight=await measure(long);
+   expect(tight.panelScrolls).toBe(true);expect(tight.panelTop).toBeGreaterThanOrEqual(0);expect(tight.panelBottom).toBeLessThanOrEqual(600);
+   // at the end of the page, shorter details under the pointer leave the drawing where it is
+   const low=await open(1024,400);
+   await low.evaluate(()=>{document.getElementById('arch-inspector')!.insertAdjacentHTML('beforeend','<div style="height:600px"></div>');document.querySelector('.uxb-node[data-id="adls"]')!.scrollIntoView({block:'start'});});
+   const still=await low.evaluate(()=>scrollY),last=(await low.locator('.uxb-node[data-id="adls"]').boundingBox())!;
+   await low.mouse.move(last.x+last.width/2,last.y+last.height/2);
+   expect(await low.locator('.arch-insp-title').innerText()).not.toBe(page.views[0]!.title);
+   expect(await low.evaluate(()=>scrollY)).toBe(still);
+   for(const width of [1199,1024,390]){
+    const tab=await open(width),before=await measure(tab);
+    expect(before.below).toBe(true);expect(before.pageScrolls).toBe(false);expect(before.drawing).toBeGreaterThan(width-70);
+    await tab.locator('.uxb-node[data-id="cms"]').click();
+    const after=await measure(tab);
+    expect(after.drawing).toBe(before.drawing);expect(after.boxPlace).toEqual(before.boxPlace);
+    expect(after.panelBottom).toBeLessThanOrEqual(900);expect(after.panelHeight).toBeLessThanOrEqual(360);
+    expect(after.boxBottom).toBeLessThanOrEqual(after.panelTop);
+    await tab.locator('[data-close-details]').click();
+    expect((await measure(tab)).below).toBe(true);expect(await tab.locator('.uxb-node.is-selected').count()).toBe(0);
+    await tab.close();
+   }
+  }finally{await browser.close();}
+ },45_000);
  it('filters maturity stages, opens source links, and compacts the canvas',async()=>{
   const ready=createVisualDocument({
    id:'maturity-links',kind:'flow',form:'architecture',title:'Maturity filter',question:'Which components are ready?',audience:'security',
