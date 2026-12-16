@@ -824,6 +824,173 @@ describe('architecture SVG',()=>{
    expect(await phone.evaluate(()=>visualViewport!.scale)).toBe(1);
   }finally{await browser.close();}
  },60_000);
+ describe('line, zone and rule details',()=>{
+  const shop:Visual={id:'shop',kind:'flow',form:'architecture',title:'Web shop',question:'Where does an order go?',takeaway:'Orders are saved first.',
+   groups:[{id:'front',label:'Front',role:'zone',tier:1,summary:'Pages & <i>APIs</i>.',detail:'Behind one load balancer.',artifacts:['ops/front.yaml']},{id:'back',label:'Back',role:'zone',tier:2},{id:'empty',label:'Later',role:'zone',tier:3,summary:'Nothing here yet.'}],
+   nodes:[{id:'web',label:'Web shop',group:'front'},{id:'cart',label:'Cart',group:'front',maturity:'beta'},{id:'store',label:'Order store',group:'back',parts:[{id:'table',label:'Orders table'}],evidence:[{path:'db/orders.sql'}]},{id:'audit',label:'Audit log',group:'back'}],
+   edges:[
+    {id:'save',from:'web',to:'store#table',label:'saves order',kind:'data',summary:'One <b>transaction</b>.',why:'A payment needs an order.',statusLabel:'Live',attributes:[{label:'Timeout',value:'8 s'}],artifacts:['shop/src/save_order.ts'],links:[{label:'Decision',href:'docs/adr/1.md'},{label:'Bad',href:'javascript:alert(1)'}]},
+    {id:'fill',from:'web',to:'cart',label:'adds item'},
+    {id:'log',from:'store',to:'audit',presentation:'implicit',summary:'Written by a trigger.'}
+   ],
+   invariants:[{id:'first',label:'Order first',value:'Always',detail:'Saved as unpaid, then charged.',scope:['save']},{id:'plain',label:'Currency',value:'EUR'},{id:'table-rule',label:'Append only',scope:['table']}]};
+  const doc=()=>createVisualDocument(shop,'test:shop','1.6.0');
+  const render=(mode:'inline'|'standalone')=>{const page=renderArchitectureHtml(doc(),{mode});expect(page.ok).toBe(true);if(!page.ok)throw new Error();return page;};
+  const ids=(tab:Page,selector:string)=>tab.locator(selector).evaluateAll(els=>els.map(el=>el.getAttribute('data-id')).sort());
+  it('selects a line by click in both page modes and shows everything written about it',async()=>{
+   const browser=await chromium.launch({headless:true});
+   try{
+    for(const [mode,panel] of [['standalone','#arch-inspector'],['inline','#arch-detail-text']] as const){
+     const tab=await browser.newPage({viewport:{width:1400,height:900},acceptDownloads:true});
+     await tab.setContent(render(mode).html,{waitUntil:'load'});
+     // a click a few pixels beside the line still finds it
+     const at=await tab.evaluate(()=>{const path=document.querySelector('.uxb-edge[data-id="save"] path') as SVGPathElement,p=path.getPointAtLength(12).matrixTransform(path.getScreenCTM()!);return {x:p.x+4,y:p.y};});
+     await tab.mouse.click(at.x,at.y);
+     const details=tab.locator(panel),text=await details.innerText();
+     for(const part of ['saves order','Web shop → Order store › Orders table','One <b>transaction</b>.','A payment needs an order.','Live','Timeout','8 s','shop/src/save_order.ts','Decision','Bad (not linked)'])expect(text).toContain(part);
+     expect(await details.locator('b').count()).toBe(0);
+     expect(await details.locator('a',{hasText:'Decision'}).getAttribute('href')).toBe('docs/adr/1.md');
+     expect(await details.locator('a',{hasText:'Bad'}).count()).toBe(0);
+     expect(await ids(tab,'.uxb-edge.is-selected')).toEqual(['save']);
+     expect(await ids(tab,'.uxb-node:not(.is-dimmed)')).toEqual(['store','web']);
+     await tab.locator('#arch-download > summary').click();
+     const [download]=await Promise.all([tab.waitForEvent('download'),tab.locator('#arch-download-svg').click()]);
+     expect(readFileSync(await download.path(),'utf8')).not.toContain('uxb-edge-hit');
+     await tab.mouse.click(at.x,at.y);
+     expect(await tab.locator('.uxb-edge.is-selected').count()).toBe(0);
+     // an implicit line has no wire, so it opens from the box it belongs to
+     await tab.locator('.uxb-node[data-id="audit"]').click();
+     await details.locator('[data-edge-pick="log"]').click();
+     expect(await details.innerText()).toContain('Written by a trigger.');
+     expect(await ids(tab,'.uxb-node:not(.is-dimmed)')).toEqual(['audit','store']);
+     await tab.locator('.uxb-node[data-id="web"]').hover();
+     expect(await details.innerText()).toContain('Written by a trigger.');
+     expect(await ids(tab,'.uxb-node:not(.is-dimmed)')).toEqual(['audit','store']);
+     // a line whose end is filtered out cannot stay selected
+     await tab.keyboard.press('Escape');
+     await tab.locator('.uxb-edge-hit[data-id="fill"]').dispatchEvent('click');
+     expect(await ids(tab,'.uxb-edge.is-selected')).toEqual(['fill']);
+     await tab.locator('[data-maturity-stage="beta"]').evaluate(input=>(input as HTMLInputElement).click());
+     expect(await tab.locator('.uxb-edge.is-selected').count()).toBe(0);
+     expect(await tab.locator('.uxb-edge-hit[data-id="fill"]').isVisible()).toBe(false);
+     await tab.close();
+    }
+   }finally{await browser.close();}
+  },45_000);
+  it('selects every box and line by tap on a phone that shows the whole drawing',async()=>{
+   const page=renderArchitectureHtml(portal(),{mode:'standalone'});expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+   const browser=await chromium.launch({headless:true});
+   try{
+    const tab=await (await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true})).newPage();
+    await tab.setContent(page.html,{waitUntil:'load'});
+    const selected=()=>ids(tab,'.uxb-node.is-selected,.uxb-edge.is-selected');
+    for(const id of await ids(tab,'.uxb-node')){await tab.locator('.uxb-node[data-id="'+id+'"]').tap();expect(await selected()).toEqual([id]);}
+    for(const id of await ids(tab,'.uxb-edge')){
+     // the point of the line with the most room around it
+     const at=await tab.evaluate(id=>{
+      document.querySelector('.uxb-edge[data-id="'+id+'"]')!.scrollIntoView({block:'center'});
+      const trace=(el:Element)=>{const path=el as SVGPathElement,length=path.getTotalLength(),to=path.getScreenCTM()!;return Array.from({length:120},(_,i)=>path.getPointAtLength(length*i/119).matrixTransform(to));};
+      const all=[...document.querySelectorAll<SVGPathElement>('.uxb-edge-hit')],own=all.find(el=>el.dataset.id===id)!,others=all.filter(el=>el!==own).flatMap(trace);
+      const free=(p:DOMPoint)=>!document.elementsFromPoint(p.x,p.y).some(el=>el.closest('.uxb-node,.uxb-label,.arch-inspector,.arch-zoom'))?Math.min(...others.map(q=>Math.hypot(p.x-q.x,p.y-q.y))):-1;
+      const best=trace(own).map(p=>({x:p.x,y:p.y,room:free(p)})).sort((a,b)=>b.room-a.room)[0]!;
+      return best;
+     },id);
+     expect(at.room).toBeGreaterThan(1);
+     await tab.touchscreen.tap(at.x,at.y);
+     expect(await selected()).toEqual([id]);
+    }
+    expect(await tab.locator('.arch-zoom-level').textContent()).toBe('100%');
+   }finally{await browser.close();}
+  },60_000);
+  it('keeps a selected line, and what a selected rule is about, in view while the buttons zoom',async()=>{
+   const page=renderArchitectureHtml(createVisualDocument({...shop,edges:[...shop.edges!,{id:'bare',from:'cart',to:'store'}]},'test:shop','1.6.0'),{mode:'standalone'});expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+   const browser=await chromium.launch({headless:true});
+   try{
+    for(const [width,height] of [[1440,900],[390,844]] as const){
+     const tab=await browser.newPage({viewport:{width,height}});
+     await tab.setContent(page.html,{waitUntil:'load'});
+     const line=(id:string)=>tab.locator('.uxb-edge-hit[data-id="'+id+'"]').dispatchEvent('click');
+     const picks:[string,()=>Promise<void>,string][]=[
+      ['label',()=>line('save'),'.uxb-label[data-edge="save"]'],
+      ['wire',()=>line('bare'),'.uxb-edge[data-id="bare"] path'],
+      ['no wire',async()=>{await tab.locator('.uxb-node[data-id="audit"]').dispatchEvent('click');await tab.locator('#arch-inspector [data-edge-pick="log"]').click();},'.uxb-node[data-id="store"],.uxb-node[data-id="audit"]'],
+      ['rule',()=>tab.locator('[data-inv="first"]').click(),'.uxb-label[data-edge="save"],.uxb-node[data-id="web"],.uxb-node[data-id="store"]']];
+     for(const [name,pick,about] of picks){
+      await pick();
+      for(const kind of ['in','in','in','in','in','out','out','fit']){
+       await tab.locator('[data-zoom="'+kind+'"]').click({force:true});
+       const inView=await tab.evaluate(about=>{
+        const card=document.querySelector('.arch-canvas-card')!.getBoundingClientRect(),panel=document.getElementById('arch-inspector')!.getBoundingClientRect(),floor=panel.left>=card.right?innerHeight:Math.min(innerHeight,panel.top);
+        const inside=(x:number,y:number)=>x>card.left&&x<card.right&&y>Math.max(card.top,0)&&y<Math.min(card.bottom,floor);
+        return [...document.querySelectorAll(about)].some(el=>{
+         if(el instanceof SVGPathElement)return Array.from({length:200},(_,i)=>el.getPointAtLength(el.getTotalLength()*i/199).matrixTransform(el.getScreenCTM()!)).some(p=>inside(p.x,p.y));
+         const q=el.getBoundingClientRect();return inside(q.left+q.width/2,q.top+q.height/2);
+        });
+       },about);
+       expect([width,name,kind,inView].join(' ')).toBe([width,name,kind,true].join(' '));
+      }
+      await tab.keyboard.press('Escape');
+     }
+     await tab.close();
+    }
+   }finally{await browser.close();}
+  },45_000);
+  it('reaches lines with the arrow keys and adds no tab stop for them',async()=>{
+   const browser=await chromium.launch({headless:true});
+   try{
+    const tab=await browser.newPage({viewport:{width:1400,height:900}});
+    await tab.setContent(render('standalone').html,{waitUntil:'load'});
+    const focused=()=>tab.evaluate(()=>document.activeElement!.getAttribute('data-id'));
+    expect(await tab.locator('svg [tabindex="0"]').count()).toBe(4);
+    await tab.locator('.uxb-node[data-id="web"]').focus();
+    const walk:(string|null)[]=[];
+    for(let i=0;i<3;i++){await tab.keyboard.press('ArrowRight');walk.push(await focused());}
+    expect(walk).toEqual(['save','fill','web']);
+    await tab.keyboard.press('ArrowLeft');
+    expect(await focused()).toBe('fill');
+    await tab.keyboard.press('ArrowUp');
+    expect(await focused()).toBe('save');
+    expect(await tab.locator('.uxb-edge.is-selected').count()).toBe(0);
+    await tab.keyboard.press('Enter');
+    expect(await ids(tab,'.uxb-edge.is-selected')).toEqual(['save']);
+    expect(await tab.locator('#arch-inspector').innerText()).toContain('A payment needs an order.');
+    expect(await tab.locator('.uxb-edge[data-id="save"]').getAttribute('aria-label')).toBe('Line saves order: Web shop → Order store › Orders table');
+    await tab.keyboard.press('Tab');
+    expect(await focused()).toBe('cart');
+    // a box with no wire leaves the arrow keys to the page
+    await tab.locator('.uxb-node[data-id="audit"]').focus();
+    await tab.keyboard.press('ArrowRight');
+    expect(await focused()).toBe('audit');
+   }finally{await browser.close();}
+  },30_000);
+  it('shows zone and rule text, and a rule can name a line or a part',async()=>{
+   const browser=await chromium.launch({headless:true});
+   try{
+    const tab=await browser.newPage({viewport:{width:1400,height:900}});
+    await tab.setContent(render('standalone').html,{waitUntil:'load'});
+    const details=tab.locator('#arch-inspector');
+    for(const part of ['Where does an order go?','Pages & <i>APIs</i>.','Behind one load balancer.','ops/front.yaml','Nothing here yet.'])expect(await details.innerText()).toContain(part);
+    await tab.locator('.uxb-node[data-id="web"]').click();
+    expect(await details.innerText()).toContain('Behind one load balancer.');
+    await tab.locator('[data-inv="first"]').click();
+    for(const part of ['Order first','Always','Saved as unpaid, then charged.','saves order (Web shop → Order store › Orders table)'])expect(await details.innerText()).toContain(part);
+    expect(await ids(tab,'.uxb-edge.is-hit')).toEqual(['save']);
+    expect(await ids(tab,'.uxb-node:not(.is-dimmed)')).toEqual(['store','web']);
+    await tab.locator('[data-inv="table-rule"]').click();
+    expect(await ids(tab,'.uxb-node:not(.is-dimmed)')).toEqual(['store']);
+    await tab.locator('[data-inv="plain"]').click();
+    expect(await details.innerText()).toContain('Append only');
+   }finally{await browser.close();}
+  },30_000);
+  it('lists what the page still does not show',()=>{
+   const paths=(mode:'inline'|'standalone')=>render(mode).views[0]!.omissions.map(o=>o.sourcePath.replace('/extensions/umf.visual',''));
+   expect(paths('standalone')).toContain('/nodes/2/evidence');
+   expect(paths('standalone')).not.toContain('/groups/2/summary');
+   expect(paths('inline')).toContain('/groups/2/summary');
+   expect(paths('inline')).toContain('/question');
+   expect(paths('inline')).not.toContain('/groups/0/summary');
+  });
+ });
  it('filters maturity stages, opens source links, and compacts the canvas',async()=>{
   const ready=createVisualDocument({
    id:'maturity-links',kind:'flow',form:'architecture',title:'Maturity filter',question:'Which components are ready?',audience:'security',
