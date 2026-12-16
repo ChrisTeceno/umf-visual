@@ -913,11 +913,19 @@ Layout rules (normative for this renderer):
 `renderArchitectureHtml(document | documents[], {mode?, width?, compact?, edgeLabels?, showTitle?, title?})`
 wraps one or more `flow/architecture` SVGs in a self-contained, dependency-free,
 light/dark-themeable HTML page (`mode: 'standalone'`, with header invariant pills,
-side component inspector, and named flow switcher) or compact widget
+component inspector, and named flow switcher) or compact widget
 (`mode: 'inline'`, with view tabs, on-focus label pills,
 and bottom dependency detail strip). Both modes show the active view's title and
-takeaway, and a node whose `drilldown` opens another bundled view carries a corner
-mark (↗). The page reads and writes `view`, `flow`,
+takeaway. The standalone page has no width cap, and the drawing takes all the width left
+to it. In a window of 1200 px or more the inspector is a column beside the drawing,
+present before anything is selected. It stays in view while the page scrolls, ends at
+the bottom of the window, and scrolls inside itself when its text is longer. In a
+narrower window the inspector is below the drawing, and while something is selected it
+docks to the bottom edge of the window, at most 40% of its height. In both places
+selecting something changes neither the size of the drawing nor its place on the page,
+and the page scrolls to the selected part when it would be out of view or under the
+docked inspector. Its Close button, Escape, or Reset clears the selection. A node whose `drilldown` opens another
+bundled view carries a corner mark (↗). The page reads and writes `view`, `flow`,
 `step`, `internals` (`0` or `1`), `planned` (`0` or `1`, the `planned` maturity
 stage), `hide` (comma-separated other maturity stages), `details` (`0` for compact canvas), and `theme` (`light` or
 `dark`) on the query string with `history.replaceState`, so a link opens that view,
