@@ -13,6 +13,9 @@ const presentation=await Bun.build({entrypoints:['src/presentation/index.ts'],ou
 if(!presentation.success)throw Error(presentation.logs.join('\n'));
 const lini=await Bun.build({entrypoints:['src/renderers/lini.ts'],outdir:'dist',naming:'lini.js',target:'browser',format:'esm',external:['@umf/core']});
 if(!lini.success)throw Error(lini.logs.join('\n'));
+// The only entry that may use Node APIs; nothing in the browser bundles imports it.
+const sourcePaths=await Bun.build({entrypoints:['src/node/source-paths.ts'],outdir:'dist',naming:'source-paths.js',target:'node',format:'esm',external:['@umf/core']});
+if(!sourcePaths.success)throw Error(sourcePaths.logs.join('\n'));
 await verifyLiniRuntime();
 const liniAssetsDirectory='dist/lini-runtime';await mkdir(liniAssetsDirectory,{recursive:true});
 for(const asset of pin.assets){
@@ -33,4 +36,4 @@ for(const license of licenses.files){
 await copyFile('spec/interchange/lini-licenses/manifest.json',join(liniAssetsDirectory,'licenses/manifest.json'));
 const types=Bun.spawn([process.execPath,'node_modules/typescript/bin/tsc','--noEmit','false','--declaration','--emitDeclarationOnly','--rootDir','src','--outDir','dist','--project','tsconfig.build.json'],{stdout:'inherit',stderr:'inherit'});
 if(await types.exited)throw Error('Declaration build failed');
-console.log('Built browser-compatible ESM, declarations, and integrity-pinned Lini 1.1.0 browser assets; @umf/core stays external.');
+console.log('Built browser-compatible ESM, the Node-only source path check, declarations, and integrity-pinned Lini 1.1.0 browser assets; @umf/core stays external.');

@@ -16,10 +16,13 @@ export function boundaryIssues(source:string,filename='src/index.ts'):string[]{
   // Pinned portable ZIP/XML codecs stay inside the PowerPoint adapter bundle.
   if(['fflate','saxes'].includes(name)&&resolve(filename).startsWith(resolve('src/adapters/powerpoint')+sep))continue;
   if(name==='saxes'&&resolve(filename)===resolve('src/renderers/lini.ts'))continue;
+  // Reading a local git repository is confined to its own Node-only entry.
+  if(name==='node:child_process'&&resolve(filename)===resolve('src/node/source-paths.ts'))continue;
   if(!name.startsWith('.')){issues.push('Forbidden external import: '+name);continue;}
   const destination=resolve(dirname(filename),name);
   // Only the separate native renderer may consume its integrity-pinned runtime manifest.
   if(resolve(filename)===resolve('src/renderers/lini.ts')&&destination===resolve('spec/interchange/lini-runtime.json'))continue;
+  if(!resolve(filename).startsWith(resolve('src/node')+sep)&&destination.startsWith(resolve('src/node')+sep))issues.push('Portable source cannot depend on Node-only modules');
   if(resolve(filename).startsWith(resolve('src/extensions')+sep)&&destination.startsWith(resolve('src/adapters')+sep))issues.push('Vocabulary cannot depend on adapters');
   if(!destination.startsWith(resolve('src')+sep)&&![resolve('spec/extensions/visual/package.json'),resolve('spec/extensions/visual/1.0.0/package.json'),resolve('spec/extensions/visual/1.1.0/package.json'),resolve('spec/extensions/visual/1.2.0/package.json'),resolve('spec/extensions/visual/1.3.0/package.json'),resolve('spec/extensions/visual/1.4.0/package.json'),resolve('spec/extensions/visual/1.5.0/package.json')].includes(destination))issues.push('Forbidden private import: '+name);
  }

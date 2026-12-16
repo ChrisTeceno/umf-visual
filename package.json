@@ -34,6 +34,10 @@
       "types": "./dist/adapters/miro/index.d.ts",
       "import": "./dist/miro.js"
     },
+    "./source-paths": {
+      "types": "./dist/node/source-paths.d.ts",
+      "import": "./dist/source-paths.js"
+    },
     "./schema/1.1.0": "./spec/extensions/visual/1.1.0/schema.json",
     "./manifest/1.1.0": "./spec/extensions/visual/1.1.0/package.json",
     "./schema/1.2.0": "./spec/extensions/visual/1.2.0/schema.json",
