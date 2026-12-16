@@ -915,7 +915,8 @@ toggle that hides node detail text on the drawing while the inspector keeps it,
 and clickable source-link chips (`target="_blank"` `rel="noopener noreferrer"`)
 for the selected node and its visible incident edges. An address that is not an
 http, https, or mailto URL or a same-site path is shown as unlinked text and
-reported as an omission. The PowerPoint download draws no maturity; it says so in
+reported as an omission. A long source path or attribute value wraps inside the
+inspector. The PowerPoint download draws no maturity; it says so in
 its speaker notes and the view's omissions list it.
 
 The same document always produces the same bytes.

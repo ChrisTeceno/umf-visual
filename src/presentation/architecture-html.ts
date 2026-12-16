@@ -341,9 +341,9 @@ body.arch-inline .arch-view svg{min-width:620px}
 .arch-insp-desc{margin:0;color:var(--arch-muted);line-height:1.5}
 .arch-facet{padding:9px 10px;border-radius:8px;background:var(--arch-surface);border:1px solid var(--arch-card-border)}
 .arch-facet-label{font-weight:600;font-size:11.5px;margin-bottom:3px}
-.arch-facet-val{color:var(--arch-muted);margin:0;font-size:12px;line-height:1.45}
+.arch-facet-val{color:var(--arch-muted);margin:0;font-size:12px;line-height:1.45;overflow-wrap:anywhere}
 .arch-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
-.arch-chip{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;padding:2px 6px;border-radius:5px;background:var(--arch-card);border:1px solid var(--arch-border)}
+.arch-chip{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;padding:2px 6px;border-radius:5px;background:var(--arch-card);border:1px solid var(--arch-border);overflow-wrap:anywhere}
 .arch-detail-strip{padding-top:6px;border-top:1px solid var(--arch-card-border);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font-size:12px;min-height:36px}
 .arch-detail-text{color:var(--arch-muted);line-height:1.4}
 .arch-detail-text strong{color:var(--arch-fg)}

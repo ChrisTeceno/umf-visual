@@ -654,6 +654,26 @@ describe('architecture SVG',()=>{
    await browser.close();
   }
  },45_000);
+ it('wraps a long source path inside the inspector',async()=>{
+  const path='services/storefront/src/checkout/application/handlers/payment_authorisation_requested_handler.ts';
+  const v:Visual={id:'long-path',kind:'flow',form:'architecture',question:'q',groups:[{id:'z',label:'Zone',role:'zone',tier:1}],
+   nodes:[{id:'shop',label:'Web shop',group:'z',attributes:[{label:'Entry point',value:path}],artifacts:[path]}]};
+  const page=renderArchitectureHtml(createVisualDocument(v,'test:long-path','1.6.0'),{mode:'standalone'});
+  expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+  const browser=await chromium.launch({headless:true});
+  try{
+   for(const width of [1000,390]){
+    const tab=await browser.newPage({viewport:{width,height:900}});
+    await tab.setContent(page.html,{waitUntil:'load'});
+    await tab.locator('.uxb-node[data-id="shop"]').click();
+    const fit=await tab.evaluate(()=>{const panel=document.getElementById('arch-inspector')!.getBoundingClientRect();return {inside:[...document.querySelectorAll('#arch-inspector .arch-chip,#arch-inspector .arch-facet-val')].map(el=>el.getBoundingClientRect().right<=panel.right),page:document.documentElement.scrollWidth<=innerWidth};});
+    expect(fit.inside.length).toBeGreaterThanOrEqual(2);
+    expect(fit.inside.every(Boolean)).toBe(true);
+    expect(fit.page).toBe(true);
+    await tab.close();
+   }
+  }finally{await browser.close();}
+ },30_000);
  it('filters maturity stages, opens source links, and compacts the canvas',async()=>{
   const ready=createVisualDocument({
    id:'maturity-links',kind:'flow',form:'architecture',title:'Maturity filter',question:'Which components are ready?',audience:'security',
