@@ -8,7 +8,7 @@
 import type {Document} from '@umf/core';
 import {getVisual,inspectVisual,type Visual} from '../extensions/visual';
 import type {PresentationApproximation,PresentationDiagnostic,PresentationElement,PresentationOmission} from './compile';
-import {layoutArchitecture,textWidth,type ArchLayout,type ArchOptions,type ArchRoute} from './architecture-layout';
+import {CONCERN_LABEL,layoutArchitecture,textWidth,type ArchConcernMark,type ArchLayout,type ArchOptions,type ArchRoute} from './architecture-layout';
 import {MATURITY_INDICATOR,resolveArchitectureMaturity,type ArchitectureMaturity} from './architecture-maturity';
 
 export interface ArchitectureSvgOptions extends ArchOptions {
@@ -95,6 +95,14 @@ function badge(kind:string|undefined,cx:number,cy:number,color:string,compact:bo
  const dy=compact?Math.round(entry[2]*0.78*10)/10:entry[2];
  return base+`<text x="${num(cx)}" y="${num(cy+dy)}" text-anchor="middle" style="fill:#FFFFFF;font-size:${size}px;font-weight:700">${entry[0]}</text>`;
 }
+/** A risk is a triangle with "!", a question a circle with "?": the shape and the sign tell them apart without colour. */
+function concernSign(kind:ArchConcernMark['kind'],x:number,y:number,r:number,paint:{ink:string;bg:string}):string {
+ const style=`fill:${paint.ink};stroke:${paint.bg};stroke-width:${num(r*0.16)}px;stroke-linejoin:round`;
+ const sign=(text:string,dy:number)=>`<text x="${num(x)}" y="${num(y+dy)}" text-anchor="middle" style="fill:${paint.bg};font-size:${num(r*1.3)}px;font-weight:700">${text}</text>`;
+ return kind==='risk'
+  ?`<polygon points="${num(x)},${num(y-r)} ${num(x+r*1.1)},${num(y+r*0.9)} ${num(x-r*1.1)},${num(y+r*0.9)}" style="${style}"/>`+sign('!',r*0.65)
+  :`<circle cx="${num(x)}" cy="${num(y)}" r="${num(r*0.95)}" style="${style}"/>`+sign('?',r*0.45);
+}
 function maturityChip(stage:ArchitectureMaturity,right:number,top:number,compact:boolean,fill:string):string {
  const label=MATURITY_INDICATOR[stage];
  const size=compact?9:10,padX=compact?4:5,h=compact?12:14;
@@ -149,6 +157,7 @@ export function renderArchitectureSvg(document:Document,options:ArchitectureSvgO
  if(!transparentBackground)out.push(`<rect x="0" y="0" width="${W}" height="${H}" style="fill:${paint.bg}"/>`);
  if(options.showTitle)out.push(`<text x="${num(W/2)}" y="14" text-anchor="middle" style="fill:${paint.ink};font-size:12px;font-weight:700">${esc(title)}</text>`);
  const elementMap:PresentationElement[]=[];
+ const concernMarks=(on:ArchConcernMark['on'],target:string)=>layout.concernMarks.filter(m=>m.on===on&&m.target===target).map(m=>`<g class="uxb-concern" data-kind="${m.kind}" data-concerns="${esc(m.concerns.map(c=>c.id).join(' '))}"><title>${esc(m.concerns.map(c=>CONCERN_LABEL[m.kind]+': '+c.text).join('\n'))}</title>${concernSign(m.kind,m.x,m.y,m.r,paint)}</g>`).join('');
  const nodeIndex=new Map((visual.nodes??[]).map((n,i)=>[n.id,i]));
  const groupIndex=new Map((visual.groups??[]).map((g,i)=>[g.id,i]));
  const edgeIndex=new Map((visual.edges??[]).map((e,i)=>[e.id,i]));
@@ -176,7 +185,7 @@ export function renderArchitectureSvg(document:Document,options:ArchitectureSvgO
   const partAttr=(name:string,value?:string)=>value?` data-${name}="${esc(value)}"`:'';
   const edgeMaturity=resolveArchitectureMaturity({maturity:r.edge.maturity,status:r.status,statusLabel:r.edge.statusLabel,role:'edge'});
   out.push(`<g class="uxb-edge" id="${nid}" data-id="${esc(r.id)}" data-from="${esc(r.from)}" data-to="${esc(r.to)}"${partAttr('from-part',r.fromPart)}${partAttr('to-part',r.toPart)} data-kind="${esc(r.edgeKind??'action')}" data-status="${esc(r.status??'built')}" data-primary="${r.primary}" data-planned="${r.planned}" data-forbidden="${r.forbidden}" data-bidirectional="${r.bidirectional}"${edgeMaturity?` data-maturity="${esc(edgeMaturity)}"`:''}>`
-   +`<path d="${pathOf(r)}" style="fill:none;stroke:${color};stroke-width:${sw}px${r.dashed?';stroke-dasharray:6 4':''}"/>${startArrow}${endArrow}</g>`);
+   +`<path d="${pathOf(r)}" style="fill:none;stroke:${color};stroke-width:${sw}px${r.dashed?';stroke-dasharray:6 4':''}"/>${startArrow}${endArrow}${concernMarks('edge',r.id)}</g>`);
   elementMap.push({logicalId:r.id,sourcePath:BASE+'/edges/'+edgeIndex.get(r.id),nativeId:nid,kind:'edge'});
  }
  const drillSet=new Set(options.drilldownNodes??[]);
@@ -236,6 +245,7 @@ export function renderArchitectureSvg(document:Document,options:ArchitectureSvgO
    const sc=compact?0.75:1;
    s.push(`<circle cx="${num(b.x+18*sc)}" cy="${num(b.y+16*sc)}" r="${num(4*sc)}" style="fill:none;stroke:${paint.edge};stroke-width:1.5px"/><path d="M${num(b.x+10*sc)} ${num(b.y+30*sc)} C${num(b.x+10*sc)} ${num(b.y+21*sc)} ${num(b.x+26*sc)} ${num(b.y+21*sc)} ${num(b.x+26*sc)} ${num(b.y+30*sc)}" style="fill:none;stroke:${paint.edge};stroke-width:1.5px"/>`);
   }
+  s.push(concernMarks('node',b.id));
   out.push(s.join('')+'</g>');
   elementMap.push({logicalId:b.id,sourcePath:BASE+'/nodes/'+nodeIndex.get(b.id),nativeId:nid,kind:'node'});
  }
@@ -268,7 +278,9 @@ export function renderArchitectureSvg(document:Document,options:ArchitectureSvgO
    return `fill:${paint.tone('neutral')[1]};stroke:${paint.edge};stroke-width:1.5px`;
   };
   const leg=layout.legend.items.flatMap(item=>[
-   item.kind==='primary'
+   item.kind==='concern'
+    ?concernSign(item.key as ArchConcernMark['kind'],item.x+swatchW/2,item.y+swatchH/2,compact?7.5:10,paint)
+    :item.kind==='primary'
     ?`<rect x="${num(item.x)}" y="${num(item.y+(compact?5:8))}" width="${swatchW}" height="${compact?3:4}" rx="2" style="${legendStyle(item)}"/>`
     :item.kind==='planned'
     ?`<line x1="${num(item.x)}" y1="${num(item.y+swatchH/2)}" x2="${num(item.x+swatchW)}" y2="${num(item.y+swatchH/2)}" style="${legendStyle(item)}"/>`
@@ -284,7 +296,9 @@ export function renderArchitectureSvg(document:Document,options:ArchitectureSvgO
  if(visual.steps?.length)omissions.push({sourcePath:BASE+'/steps',reason:'Walkthrough steps are not drawn by the static architecture SVG.'});
  if(visual.flows?.length)omissions.push({sourcePath:BASE+'/flows',reason:'Named flows are not drawn by the static architecture SVG.'});
  if(visual.invariants?.length)omissions.push({sourcePath:BASE+'/invariants',reason:'Top-level invariants are not drawn by the static architecture SVG.'});
- if(visual.concerns?.length)omissions.push({sourcePath:BASE+'/concerns',reason:'Concerns are not drawn by the static architecture SVG.'});
+ (visual.concerns??[]).forEach((c,i)=>omissions.push(layout.concernMarks.some(m=>m.concerns.includes(c))
+  ?{sourcePath:BASE+'/concerns/'+i+'/text',reason:'The static architecture SVG marks the boxes and lines in scope; the text is a tooltip on the mark.'}
+  :{sourcePath:BASE+'/concerns/'+i,reason:'The concern names no drawn box or line, so the static architecture SVG has nothing to mark.'}));
  if(visual.annotations?.length)omissions.push({sourcePath:BASE+'/annotations',reason:'Free-text annotations are not drawn by the architecture SVG.'});
  for(const imp of layout.implicitEdges)omissions.push({sourcePath:BASE+'/edges/'+imp.index,reason:'Implicit edge is omitted from static wires and surfaced in interactive focus and text equivalents.'});
  for(const n of visual.nodes??[])if(n.shape&&n.shape!=='rectangle'&&n.shape!=='rounded-rectangle')omissions.push({sourcePath:BASE+'/nodes/'+nodeIndex.get(n.id)+'/shape',reason:'Architecture boxes are rounded rectangles; the declared shape is not drawn.'});

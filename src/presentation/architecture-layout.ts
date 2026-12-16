@@ -12,7 +12,7 @@
  * Boxes in one band join side to side; a line between non-adjacent boxes of one band runs over the band in a lane.
  */
 import {resolveArchitectureMaturity} from './architecture-maturity';
-import type {Visual,VisualNode,VisualGroup,VisualEdge,VisualPart,VisualStatus} from '../extensions/visual';
+import type {Visual,VisualNode,VisualGroup,VisualEdge,VisualPart,VisualStatus,VisualConcern} from '../extensions/visual';
 
 export type ArchProvider=string;
 export type KnownArchProvider='azure'|'databricks'|'custom'|'aws'|'gcp'|'postgres'|'s3'|'kafka'|'rust'|'umf'|'external'|'user';
@@ -55,13 +55,19 @@ export interface ArchLayout {
  boxes:ArchBox[];zones:ArchZone[];routes:ArchRoute[];implicitEdges:ArchImplicitEdge[];
  bands:{y:number;h:number}[];gaps:{y:number;h:number}[];warnings:string[];
  legend:{y:number;h:number;items:ArchLegendItem[]};
+ concernMarks:ArchConcernMark[];
  providers:ArchProvider[];colorMode:'provider'|'role';
  hasDashed:boolean;hasPlanned:boolean;hasForbidden:boolean;hasPrimary:boolean;hasUncoloured:boolean;
 }
-export interface ArchLegendItem {key:string;kind:'provider'|'role'|'other'|'dashed'|'planned'|'forbidden'|'primary';label:string;x:number;y:number}
+export interface ArchLegendItem {key:string;kind:'provider'|'role'|'other'|'dashed'|'planned'|'forbidden'|'primary'|'concern';label:string;x:number;y:number}
+/** One mark on a box or line: every concern of one kind that names it. `x`,`y` is the centre. */
+export interface ArchConcernMark {on:'node'|'edge';target:string;kind:VisualConcern['kind'];concerns:VisualConcern[];x:number;y:number;r:number}
 export interface ArchOptions {width?:number;compact?:boolean}
 
 // ---- metrics ----------------------------------------------------------------------------------------------------
+/** Kinds of concern, worst first, with the words the legend and the page use. */
+export const CONCERN_KINDS=['risk','question'] as const;
+export const CONCERN_LABEL:Record<VisualConcern['kind'],string>={risk:'Risk',question:'Open question'};
 export const NAME_SIZE=20,DETAIL_SIZE=16.5,LABEL_SIZE=16,HEADER_SIZE=15.5;
 const FULL_METRICS:ArchMetrics={
  nameSize:NAME_SIZE,detailSize:DETAIL_SIZE,labelSize:LABEL_SIZE,headerSize:HEADER_SIZE,
@@ -718,6 +724,7 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
  const hasPrimary=edges.some(e=>e.primary);
  const hasUncoloured=colorMode==='provider'?models.some(m=>m.box.provider===undefined):models.some(m=>m.box.node.role===undefined);
 
+ const concernTargets=[...models.map(m=>({on:'node' as const,target:m.box.id})),...edges.map(e=>({on:'edge' as const,target:e.id}))].flatMap(t=>CONCERN_KINDS.map(kind=>({...t,kind,concerns:(visual.concerns??[]).filter(c=>c.kind===kind&&c.scope?.includes(t.target))}))).filter(t=>t.concerns.length);
  const legendEntries:{key:string;kind:ArchLegendItem['kind'];label:string}[]=[
   ...(colorMode==='provider'
    ?seenProviders.map(p=>({key:p,kind:'provider' as const,label:providerLabel(p)}))
@@ -726,7 +733,8 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
   ...(hasDashed?[{key:'dashed',kind:'dashed' as const,label:'Dashed: decided or unproven'}]:[]),
   ...(hasPlanned?[{key:'planned',kind:'planned' as const,label:'Planned / experimental link'}]:[]),
   ...(hasForbidden?[{key:'forbidden',kind:'forbidden' as const,label:'Forbidden / no direct link'}]:[]),
-  ...(hasPrimary?[{key:'primary',kind:'primary' as const,label:'Primary path'}]:[])
+  ...(hasPrimary?[{key:'primary',kind:'primary' as const,label:'Primary path'}]:[]),
+  ...CONCERN_KINDS.filter(kind=>concernTargets.some(t=>t.kind===kind)).map(kind=>({key:kind,kind:'concern' as const,label:CONCERN_LABEL[kind]}))
  ];
  const legendItems:ArchLegendItem[]=[];let legendRows=1;
  {
@@ -926,8 +934,36 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
   }
   if(!done){warnings.push('Zone header '+JSON.stringify(z.label)+' could not clear every line');z.header={...z.header,haloed:true};}
  }
+ // ---- concern marks: the corner of a box, or beside a line's pill, clear of everything else when there is room ------
+ const concernMarks:ArchConcernMark[]=[];
+ {
+  const r=compact?7.5:10,around=(x:number,y:number,pad=0)=>rect(x-r-pad,y-r-pad,2*r+2*pad,2*r+2*pad);
+  const headers=zoneOut.map(z=>rect(z.header.x,z.y+2,z.header.w,(z.header.lines.length)*(compact?14:18)));
+  for(const t of concernTargets){
+   const box=t.on==='node'?boxes.find(b=>b.id===t.target)!:undefined,route=t.on==='edge'?routes.find(o=>o.id===t.target)!:undefined;
+   const spots:ArchPoint[]=[];
+   if(box)for(const at of [r+4,3*r+6,box.w-r-4,box.w-3*r-6])spots.push([box.x+at,box.y+box.h]);
+   if(route){
+    const l=route.label;
+    if(l)for(const n of [1,3])spots.push([l.x-l.w/2-n*r,l.y],[l.x+l.w/2+n*r,l.y]);
+    // then along the line itself, nearest its pill or its middle first, short of the arrowheads
+    const along:ArchPoint[]=[],mid:ArchPoint=l?[l.x,l.y]:[route.points.reduce((s,p)=>s+p[0],0)/route.points.length,route.points.reduce((s,p)=>s+p[1],0)/route.points.length];
+    for(const[a,b]of segs(route)){const len=Math.hypot(b[0]-a[0],b[1]-a[1]);for(let d=r+12;d<=len-r-12;d+=6)along.push([a[0]+(b[0]-a[0])*d/len,a[1]+(b[1]-a[1])*d/len]);}
+    spots.push(...along.sort((p,q)=>Math.hypot(p[0]-mid[0],p[1]-mid[1])-Math.hypot(q[0]-mid[0],q[1]-mid[1])));
+    if(!spots.length)spots.push(mid);
+   }
+   const others=[...concernMarks.map(m=>around(m.x,m.y)),...headers,...routes.flatMap(o=>o.label?[rect(o.label.x-o.label.w/2,o.label.y-o.label.h/2,o.label.w,o.label.h)]:[])];
+   const free=([x,y]:ArchPoint)=>{
+    const at=around(x,y,-1);
+    return at.x0>=0&&at.x1<=W&&!others.some(o=>hit(at,o,0))&&!boxes.some(b=>b!==box&&hit(at,rect(b.x,b.y,b.w,b.h),0))
+     &&!routes.some(o=>o!==route&&segs(o).some(([a,b])=>segHit(at,a,b,0)));
+   };
+   const[x,y]=spots.find(free)??spots.find(p=>!concernMarks.some(m=>hit(around(p[0],p[1],-1),around(m.x,m.y),0)))??spots[0]!;
+   concernMarks.push({...t,x,y,r});
+  }
+ }
  return {
-  width:W,height,compact,metrics:M,boxes,zones:zoneOut,routes,implicitEdges,bands,gaps,warnings,legend,
+  width:W,height,compact,metrics:M,boxes,zones:zoneOut,routes,implicitEdges,bands,gaps,warnings,legend,concernMarks,
   providers:seenProviders,colorMode,hasDashed,hasPlanned,hasForbidden,hasPrimary,hasUncoloured
  };
 }

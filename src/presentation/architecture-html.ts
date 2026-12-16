@@ -7,10 +7,10 @@
  * query string, and can download the active view as SVG or PNG.
  */
 import type {Document} from '@umf/core';
-import {getVisual,type Visual,type VisualEdge,type VisualNode} from '../extensions/visual';
+import {getVisual,type Visual,type VisualConcern,type VisualEdge,type VisualNode} from '../extensions/visual';
 import type {PresentationApproximation,PresentationDiagnostic,PresentationElement,PresentationOmission} from './compile';
 import {renderArchitectureSvg,type ArchitectureSvgOptions} from './architecture-svg';
-import type {ArchLayout} from './architecture-layout';
+import {CONCERN_LABEL,type ArchLayout} from './architecture-layout';
 import {architecturePptxPayload,buildArchitecturePptx,type ArchitecturePptxPayload} from './architecture-pptx';
 import {ARCHITECTURE_MATURITY,MATURITY_MENU_LABEL,resolveArchitectureMaturity,architectureLinkTarget,type ArchitectureMaturity} from './architecture-maturity';
 
@@ -62,12 +62,13 @@ interface RuntimeFlow {
  steps:{id:string;title:string;caption?:string;focus:string[];when?:string;tag?:string}[];
 }
 interface RuntimeInvariant {id:string;label:string;value?:string;detail?:string;scope?:string[]}
+interface RuntimeConcern {id:string;kind:VisualConcern['kind'];text:string;detail?:string;scope?:string[]}
 interface RuntimeView {
  /** Size of a box name in the drawing's own units; the zoom limit comes from it. */
  nameSize:number;
  id:string;docId:string;title:string;question:string;takeaway?:string;
  hasPlanned:boolean;hasForbidden:boolean;
- nodes:Record<string,RuntimeNode>;edges:RuntimeEdge[];zones:RuntimeZone[];invariants:RuntimeInvariant[];flows:RuntimeFlow[];
+ nodes:Record<string,RuntimeNode>;edges:RuntimeEdge[];zones:RuntimeZone[];invariants:RuntimeInvariant[];concerns:RuntimeConcern[];flows:RuntimeFlow[];
  omissions:string[];
  pptx:ArchitecturePptxPayload;
 }
@@ -112,8 +113,8 @@ function maturityMenu(view:RuntimeView):string {
 
 /** What the page and its PowerPoint download leave out, in place of the static drawing's link notes. */
 function htmlOmissions(visual:Visual,drawn:PresentationOmission[],mode:'inline'|'standalone'):PresentationOmission[] {
- const out=drawn.filter(o=>!o.sourcePath.endsWith('/links'));
  const base='/extensions/umf.visual';
+ const out=drawn.filter(o=>!o.sourcePath.endsWith('/links')&&!o.sourcePath.startsWith(base+'/concerns/'));
  const links=(list:VisualNode['links'],path:string)=>(list??[]).forEach((link,i)=>{if(!architectureLinkTarget(link.href))out.push({sourcePath:path+'/links/'+i+'/href',reason:'Not linked: the address is not an http, https, or mailto URL or a same-site path.'});});
  const stage=(maturity:string|undefined,path:string)=>{if(maturity)out.push({sourcePath:path+'/maturity',reason:'Maturity is not drawn in the PowerPoint download.'});};
  (visual.nodes??[]).forEach((n,i)=>{
@@ -169,17 +170,19 @@ function buildRuntimeView(doc:Document,visual:Visual,layout:ArchLayout,showLegen
  }else if(visual.steps?.length){
   flows.push({id:'walkthrough',title:'Walkthrough',goal:visual.takeaway??visual.question,steps:visual.steps});
  }
+ const scopeName=(id:string)=>{const e=edges.find(item=>item.id===id);return e?(e.label?e.label+': ':'')+nodes[e.from]!.label+' → '+nodes[e.to]!.label:nodes[id]?.label??id;};
  const staged=Object.values(nodes).some(n=>n.maturity||n.parts?.some(p=>p.maturity))||edges.some(e=>e.maturity);
  return {
   nameSize:layout.metrics.nameSize,id:visual.id,docId:doc.id,title:visual.title??visual.question,question:visual.question,takeaway:visual.takeaway,
   hasPlanned:layout.hasPlanned||edges.some(e=>e.planned),hasForbidden:layout.hasForbidden,
   nodes,edges,
   zones:(visual.groups??[]).map(g=>({id:g.id,label:g.label,parent:g.parent,detail:g.detail,status:g.status,statusLabel:g.statusLabel,summary:g.summary,attributes:g.attributes,artifacts:g.artifacts})),
-  invariants:visual.invariants??[],flows,omissions:visual.omissions??[],
+  invariants:visual.invariants??[],concerns:visual.concerns??[],flows,omissions:visual.omissions??[],
   pptx:architecturePptxPayload(layout,{
    title:visual.title??visual.question,takeaway:visual.takeaway??'',showLegend,
    omissions:[...(visual.omissions??[]),...(staged?['Maturity stages are not drawn in this PowerPoint.']:[])],
-   summaries:(visual.nodes??[]).flatMap(n=>n.summary?[{id:n.id,label:n.label,summary:n.summary}]:[])
+   summaries:(visual.nodes??[]).flatMap(n=>n.summary?[{id:n.id,label:n.label,summary:n.summary}]:[]),
+   concerns:(visual.concerns??[]).map(c=>`${CONCERN_LABEL[c.kind]}: ${[c.text,c.detail].filter(Boolean).join(' ')}${c.scope?.length?' ('+c.scope.map(scopeName).join('; ')+')':''}`)
   })
  };
 }
@@ -394,6 +397,13 @@ body.arch-standalone #arch-clear{order:-1}
 .arch-chip{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;padding:2px 6px;border-radius:5px;background:var(--arch-card);border:1px solid var(--arch-border);overflow-wrap:anywhere}
 .arch-line{appearance:none;background:none;border:0;padding:0;font:inherit;color:var(--arch-primary);text-align:left;cursor:pointer}
 .arch-line:hover{text-decoration:underline}
+.arch-concerns{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.arch-concern{appearance:none;background:var(--arch-card);border:1px solid var(--arch-border);border-radius:6px;padding:6px 10px;font:inherit;font-size:12.5px;color:var(--arch-fg);text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.arch-concern:hover,.arch-concern.is-active{border-color:var(--arch-primary)}
+.arch-concern-kind{font-weight:600;margin-right:4px}
+.arch-concern-sign{display:inline-block;width:16px;height:16px;margin-right:5px;border-radius:50%;background:var(--arch-fg);color:var(--arch-card);font-size:11px;line-height:16px;text-align:center;font-weight:700}
+.arch-concern-sign[data-kind="risk"]{border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%);line-height:19px}
+.arch-concern-detail{color:var(--arch-muted)}
 .arch-detail-strip{padding-top:6px;border-top:1px solid var(--arch-card-border);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font-size:12px;min-height:36px}
 .arch-detail-text{color:var(--arch-muted);line-height:1.4}
 .arch-detail-text strong{color:var(--arch-fg)}
@@ -435,7 +445,7 @@ const RUNTIME_SCRIPT=`(function(){
   const VIEWS=window.__UMF_ARCH_VIEWS__||[];
   const MODE=window.__UMF_ARCH_MODE__||'standalone';
   const MATURITY=window.__UMF_ARCH_MATURITY__||[];
-  let activeViewIndex=0,selectedId=null,selectedEdgeId=null,lineOrigin=null,hoveredId=null,showInternals=true,activeFlowId=null,activeStepId=null,activeInvariantId=null,themeMode='system';
+  let activeViewIndex=0,selectedId=null,selectedEdgeId=null,lineOrigin=null,hoveredId=null,showInternals=true,activeFlowId=null,activeStepId=null,activeInvariantId=null,activeConcernId=null,themeMode='system';
   let navStack=[];
   const viewEls=[...document.querySelectorAll('.arch-view')];
   const viewTabEls=[...document.querySelectorAll('[data-view-tab]')];
@@ -456,8 +466,8 @@ const RUNTIME_SCRIPT=`(function(){
   function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
   function currentView(){return VIEWS[activeViewIndex];}
   function clearSelection(){selectedId=null;selectedEdgeId=null;hoveredId=null;}
-  /** A selected line and an active step keep their highlight and details: showing one scrolls the drawing under a still pointer, and a box that passes it must not take over. */
-  function hoverHeld(){return Boolean(selectedEdgeId||activeStepId);}
+  /** A selected line, an active concern, and an active step keep their highlight and details: showing one scrolls the drawing under a still pointer, and a box that passes it must not take over. */
+  function hoverHeld(){return Boolean(selectedEdgeId||activeConcernId||activeStepId);}
   function currentSvg(){return viewEls[activeViewIndex]?.querySelector('svg');}
   function findDrillIndex(target){return target?VIEWS.findIndex(v=>v.id===target||v.docId===target):-1;}
 
@@ -561,7 +571,8 @@ const RUNTIME_SCRIPT=`(function(){
     const emptied=new Set(model.boxes.flatMap(zonesOf));
     for(const id of boxes.flatMap(zonesOf))emptied.delete(id);
     const summaries=model.summaries.filter(s=>!nodeHidden(view,s.id));
-    return Object.assign({},model,{summaries,boxes,routes:model.routes.filter(r=>routeIds.has(r.id)),zones:model.zones.filter(z=>!emptied.has(z.id))});
+    const marks=model.concerns?.marks.filter(m=>m.on==='node'?!nodeHidden(view,m.target):routeIds.has(m.target));
+    return Object.assign({},model,marks?{concerns:{marks,notes:model.concerns.notes}}:{},{summaries,boxes,routes:model.routes.filter(r=>routeIds.has(r.id)),zones:model.zones.filter(z=>!emptied.has(z.id))});
   }
   function downloadSvg(){
     const text=exportSvgElement();
@@ -670,6 +681,9 @@ const RUNTIME_SCRIPT=`(function(){
     }else if(activeInvariantId){
       const inv=view.invariants.find(i=>i.id===activeInvariantId);
       if(inv?.scope?.length)focusOn(inv.scope);
+    }else if(activeConcernId){
+      const concern=view.concerns.find(c=>c.id===activeConcernId);
+      if(concern?.scope?.length)focusOn(concern.scope);
     }else if(activeStepId&&activeFlowId){
       const fl=view.flows.find(f=>f.id===activeFlowId);
       const st=fl?.steps.find(s=>s.id===activeStepId);
@@ -706,7 +720,7 @@ const RUNTIME_SCRIPT=`(function(){
       l.classList.toggle('is-hit',hit);
       l.classList.toggle('is-dimmed',Boolean(focusSet&&!hit));
     }
-    if(clearBtn)clearBtn.hidden=!(selectedId||selectedEdgeId||activeFlowId||activeInvariantId);
+    if(clearBtn)clearBtn.hidden=!(selectedId||selectedEdgeId||activeFlowId||activeInvariantId||activeConcernId);
     renderDetails(view,focusId);
   }
 
@@ -764,10 +778,11 @@ const RUNTIME_SCRIPT=`(function(){
     for(let i=1;i<=200;i++)if(far(i)<far(near))near=i;
     return [{getClientRects:()=>[wire],getBoundingClientRect:()=>{const p=place(near);return new DOMRect(p.x-16,p.y-16,32,32);}}];
   }
-  /** The ids a selected rule or the active walkthrough step is about. */
+  /** The ids a selected rule or concern, or the active walkthrough step, is about. */
   function pickedScope(){
     const view=currentView();
     if(activeInvariantId)return view.invariants.find(i=>i.id===activeInvariantId)?.scope||[];
+    if(activeConcernId)return view.concerns.find(c=>c.id===activeConcernId)?.scope||[];
     return view.flows.find(f=>f.id===activeFlowId)?.steps.find(s=>s.id===activeStepId)?.focus||[];
   }
   /** What the reader picked: a box, a line, or everything a scope or a step names. */
@@ -912,11 +927,28 @@ const RUNTIME_SCRIPT=`(function(){
     (host.querySelector('[data-step-move="'+step+'"]:not(:disabled)')||host.querySelector('[data-step-move]:not(:disabled)'))?.focus({preventScroll:true});
   }
 
+  const CONCERN_LABEL=/*__CONCERN_LABEL__*/;
+  /** Each concern as a button that highlights what it is about, with its detail when full is set. */
+  function concernList(concerns,full){
+    return '<div class="arch-concerns">'+concerns.map(c=>'<button type="button" class="arch-concern'+(c.id===activeConcernId?' is-active':'')+'" data-concern-pick="'+esc(c.id)+'" aria-pressed="'+(c.id===activeConcernId)+'">'
+      +'<span class="arch-concern-kind"><span aria-hidden="true" class="arch-concern-sign" data-kind="'+c.kind+'">'+(c.kind==='risk'?'!':'?')+'</span>'+CONCERN_LABEL[c.kind]+'</span> '
+      +esc(c.text)+(full&&c.detail?' <span class="arch-concern-detail">'+esc(c.detail)+'</span>':'')+'</button>').join('')+'</div>';
+  }
+  function pickConcern(id){
+    activeConcernId=activeConcernId===id?null:id;
+    clearSelection();activeInvariantId=null;activeFlowId=null;activeStepId=null;
+    renderInvariants();renderFlows();applyHighlight();syncQuery();
+    const host=MODE==='inline'?detailStripEl:inspectorEl;
+    [...host.querySelectorAll('[data-concern-pick]')].find(btn=>btn.getAttribute('data-concern-pick')===id)?.focus({preventScroll:true});
+    reveal(...pickedParts());
+  }
+
   function renderDetails(view,focusId){
     const n=focusId?view.nodes[focusId]:null;
     const line=!n&&selectedEdgeId?view.edges.find(e=>e.id===selectedEdgeId):null;
     const rule=!n&&!line&&activeInvariantId?view.invariants.find(i=>i.id===activeInvariantId):null;
-    const walk=!n&&!line&&!rule?walkDetails(view):null;
+    const concern=!n&&!line&&!rule&&activeConcernId?view.concerns.find(c=>c.id===activeConcernId):null;
+    const walk=!n&&!line&&!rule&&!concern?walkDetails(view):null;
     const visEdges=view.edges.filter(e=>!edgeHidden(view,e));
     const partLabel=(id,part)=>view.nodes[id]?.partLabels[part]||part;
     const endName=(id,part)=>(view.nodes[id]?.label||id)+(part?' › '+partLabel(id,part):'');
@@ -924,6 +956,8 @@ const RUNTIME_SCRIPT=`(function(){
     const uses=n?visEdges.filter(e=>e.from===n.id&&!e.forbidden).map(e=>({target:endName(e.to,e.toPart)+ownPart(e.from,e.fromPart),label:e.label,implicit:e.implicit,edge:e})):[];
     const usedBy=n?visEdges.filter(e=>e.to===n.id&&!e.forbidden).map(e=>({source:endName(e.from,e.fromPart)+ownPart(e.to,e.toPart),label:e.label,implicit:e.implicit,edge:e})):[];
     const forbidden=n?visEdges.filter(e=>(e.from===n.id||e.to===n.id)&&e.forbidden):[];
+    const about=n||line?view.concerns.filter(c=>c.scope?.includes((n||line).id)):[];
+    const aboutHtml=about.length?concernList(about,true):'';
     const drillIndex=n?.drilldown?VIEWS.findIndex(v=>v.id===n.drilldown||v.docId===n.drilldown):-1;
     const linksHtml=n?linkChips(sourceLinks(n,visEdges)):'';
 
@@ -931,11 +965,15 @@ const RUNTIME_SCRIPT=`(function(){
       if(line){
         const text=[line.summary,line.why].filter(Boolean).map(esc).join(' ');
         detailStripEl.innerHTML='<strong>'+esc(line.label||lineEnds(view,line))+'</strong> <span class="arch-badge">'+esc(edgeBadge(line))+'</span>'+(text?' '+text:'')
-          +'<div style="margin-top:2px"><strong>Connects:</strong> '+esc(lineEnds(view,line))+'</div>'+moreText(line)+linkChips(line.links);
+          +'<div style="margin-top:2px"><strong>Connects:</strong> '+esc(lineEnds(view,line))+'</div>'+aboutHtml+moreText(line)+linkChips(line.links);
+      }else if(concern){
+        detailStripEl.innerHTML='<strong>'+esc(concern.text)+'</strong> <span class="arch-badge">'+CONCERN_LABEL[concern.kind]+'</span>'+(concern.detail?' '+esc(concern.detail):'')
+          +(concern.scope?.length?'<div style="margin-top:2px"><strong>About:</strong> '+concern.scope.map(id=>esc(nameOf(view,id))).join('; ')+'</div>':'')+concernList(view.concerns);
       }else if(walk){
         detailStripEl.innerHTML='<strong>'+esc(walk.title)+'</strong> <span class="arch-badge">'+esc(walk.badge)+'</span> '+walk.text.filter(Boolean).map(esc).join(' ')+walk.nav;
       }else if(!n){
         detailStripEl.textContent='Hover or click any component, or click a line, to trace its upstream and downstream relationships.';
+        if(view.concerns.length)detailStripEl.innerHTML+=concernList(view.concerns);
       }else{
         const badge=[n.maturity?stageLabel(n.maturity):'',n.statusLabel||n.status||n.role||''].filter(Boolean).join(' · ');
         const summary=n.summary||n.detail||'';
@@ -947,7 +985,7 @@ const RUNTIME_SCRIPT=`(function(){
           +(badge?' <span class="arch-badge">'+esc(badge)+'</span>':'')
           +(summary?' '+esc(summary):'')
           +(relParts.length?'<div style="margin-top:2px">'+relParts.join(' · ')+'</div>':'')
-          +moreText(n)
+          +aboutHtml+moreText(n)
           +zoneChain(view,n).map(z=>{const note=zoneNote(z);return note?'<div style="margin-top:2px"><strong>Zone '+esc(z.label)+':</strong>'+note+'</div>':'';}).join('')
           +(linksHtml?'<div style="margin-top:4px">'+linksHtml+'</div>':'')
           +(drillIndex>=0?' <button class="arch-btn" style="margin-left:6px" data-jump-view="'+drillIndex+'">Open '+esc(VIEWS[drillIndex].title)+' →</button>':'');
@@ -955,10 +993,11 @@ const RUNTIME_SCRIPT=`(function(){
     }
     if(MODE==='standalone'&&inspectorEl){
       const shown=inspectorEl.querySelector('.arch-insp-title')?.textContent,tall=inspectorEl.offsetHeight;
-      inspectorEl.classList.toggle('is-open',Boolean(selectedId||selectedEdgeId||activeInvariantId||activeFlowId));
+      inspectorEl.classList.toggle('is-open',Boolean(selectedId||selectedEdgeId||activeInvariantId||activeConcernId||activeFlowId));
       if(line){
         let html=inspectorHead(edgeBadge(line),line.label||lineEnds(view,line));
         for(const text of [line.summary,line.why])if(text)html+='<p class="arch-insp-desc">'+esc(text)+'</p>';
+        if(aboutHtml)html+=facet('Concerns',aboutHtml);
         html+=facet('Connects',facetText(lineEnds(view,line)));
         if(line.links?.length)html+=facet('Sources',linkChips(line.links));
         for(const attr of line.attributes||[])html+=facet(attr.label,facetText(attr.value));
@@ -969,11 +1008,17 @@ const RUNTIME_SCRIPT=`(function(){
           +(rule.value?'<p class="arch-insp-desc"><strong>'+esc(rule.value)+'</strong></p>':'')
           +(rule.detail?'<p class="arch-insp-desc">'+esc(rule.detail)+'</p>':'')
           +(rule.scope?.length?facet('Applies to',facetText(rule.scope.map(id=>nameOf(view,id)).join('; '))):'');
+      }else if(concern){
+        inspectorEl.innerHTML=inspectorHead(CONCERN_LABEL[concern.kind],concern.text)
+          +(concern.detail?'<p class="arch-insp-desc">'+esc(concern.detail)+'</p>':'')
+          +(concern.scope?.length?facet('About',facetText(concern.scope.map(id=>nameOf(view,id)).join('; '))):'')
+          +(view.concerns.length>1?facet('All concerns',concernList(view.concerns)):'');
       }else if(walk){
         inspectorEl.innerHTML=inspectorHead(walk.badge,walk.title)+walk.text.filter(Boolean).map(text=>'<p class="arch-insp-desc">'+esc(text)+'</p>').join('')+walk.nav;
       }else if(!n){
         inspectorEl.innerHTML=inspectorHead('Overview',view.title)
           +'<p class="arch-insp-desc">'+esc(view.takeaway||view.question)+'</p>'
+          +(view.concerns.length?facet('Concerns',concernList(view.concerns)):'')
           +'<div class="arch-facet"><div class="arch-facet-label">How to explore</div><p class="arch-facet-val">Click any component to inspect its role, dependencies, attributes, and owning artifacts. Click a line to read what it carries. Hover to trace 1-hop connections. Zoom with the buttons above the drawing, by pinching it, or with Ctrl or Cmd and the wheel. With the keyboard, Tab to a component, use the arrow keys to move along its lines, and press Enter to select.</p></div>'
           +(view.question!==view.title&&view.takeaway?facet('Question',facetText(view.question)):'')
           +view.zones.map(z=>{const note=zoneNote(z);return note?facet('Zone: '+z.label,'<div class="arch-facet-val">'+note+'</div>'):'';}).join('')
@@ -982,6 +1027,7 @@ const RUNTIME_SCRIPT=`(function(){
         const badge=[n.maturity?stageLabel(n.maturity):'',n.statusLabel||[n.provider,n.role,n.status].filter(Boolean).join(' · ')].filter(Boolean).join(' · ')||'Component';
         let html=inspectorHead(badge,n.label);
         if(n.summary||n.detail)html+='<p class="arch-insp-desc">'+esc(n.summary||n.detail)+'</p>';
+        if(aboutHtml)html+=facet('Concerns',aboutHtml);
         if(linksHtml)html+='<div class="arch-facet"><div class="arch-facet-label">Sources</div>'+linksHtml+'</div>';
         for(const attr of (n.attributes||[])){
           html+='<div class="arch-facet"><div class="arch-facet-label">'+esc(attr.label)+'</div><p class="arch-facet-val">'+esc(attr.value)+'</p></div>';
@@ -1008,12 +1054,15 @@ const RUNTIME_SCRIPT=`(function(){
       inspectorEl.querySelectorAll('[data-close-details]').forEach(btn=>btn.addEventListener('click',()=>{
         // closing a box or line opened during a walkthrough returns to its step
         if(selectedId||selectedEdgeId)clearSelection();
-        else{activeInvariantId=null;activeFlowId=null;activeStepId=null;}
+        else{activeInvariantId=null;activeConcernId=null;activeFlowId=null;activeStepId=null;}
         renderInvariants();renderFlows();applyHighlight();syncQuery();
       }));
     }
     for(const host of [inspectorEl,detailStripEl])if(host)host.querySelectorAll('[data-edge-pick]').forEach(btn=>{
       btn.addEventListener('click',()=>{selectedEdgeId=null;pickEdge(btn.getAttribute('data-edge-pick'),true);});
+    });
+    for(const host of [inspectorEl,detailStripEl])if(host)host.querySelectorAll('[data-concern-pick]').forEach(btn=>{
+      btn.addEventListener('click',()=>pickConcern(btn.getAttribute('data-concern-pick')));
     });
     for(const host of [inspectorEl,detailStripEl])if(host)host.querySelectorAll('[data-step-move]').forEach(btn=>{
       btn.addEventListener('click',()=>moveStep(Number(btn.getAttribute('data-step-move'))));
@@ -1039,7 +1088,7 @@ const RUNTIME_SCRIPT=`(function(){
         if(btn.getAttribute('data-details')!=='true')return;
         const id=btn.getAttribute('data-inv');
         activeInvariantId=activeInvariantId===id?null:id;
-        clearSelection();activeFlowId=null;activeStepId=null;
+        clearSelection();activeFlowId=null;activeStepId=null;activeConcernId=null;
         renderInvariants();renderFlows();applyHighlight();
       });
     });
@@ -1073,7 +1122,7 @@ const RUNTIME_SCRIPT=`(function(){
     flowsContainer.querySelectorAll('[data-flow-pick]').forEach(btn=>{
       btn.addEventListener('click',()=>{
         const id=btn.getAttribute('data-flow-pick')||null;
-        activeFlowId=id;activeStepId=null;clearSelection();activeInvariantId=null;
+        activeFlowId=id;activeStepId=null;clearSelection();activeInvariantId=null;activeConcernId=null;
         renderFlows();renderInvariants();applyHighlight();syncQuery();
       });
     });
@@ -1090,7 +1139,7 @@ const RUNTIME_SCRIPT=`(function(){
   }
 
   function pickNode(el,id){
-    selectedId=selectedId===id?null:id;selectedEdgeId=null;activeInvariantId=null;
+    selectedId=selectedId===id?null:id;selectedEdgeId=null;activeInvariantId=null;activeConcernId=null;
     renderInvariants();applyHighlight();
     if(selectedId)reveal(el);
   }
@@ -1098,7 +1147,7 @@ const RUNTIME_SCRIPT=`(function(){
   function labelElement(id){return [...(currentSvg()?.querySelectorAll('.uxb-label')||[])].find(el=>el.dataset.edge===id);}
   /** Select a line. Picked from the details, it may be off screen, so the drawing scrolls to it. */
   function pickEdge(id,fromDetails){
-    selectedEdgeId=selectedEdgeId===id?null:id;selectedId=null;activeInvariantId=null;
+    selectedEdgeId=selectedEdgeId===id?null:id;selectedId=null;activeInvariantId=null;activeConcernId=null;
     if(fromDetails)hoveredId=null;
     renderInvariants();applyHighlight();
     if(!selectedEdgeId)return;
@@ -1146,6 +1195,8 @@ const RUNTIME_SCRIPT=`(function(){
       if(line){ev.stopPropagation();pickEdge(nearestEdge(at)||line.dataset.id);}
     },true);
   }
+  /** What a screen reader adds for the concern marks on a box or line. */
+  function raisedOn(view,id){return [...new Set((view?.concerns||[]).filter(c=>c.scope?.includes(id)).map(c=>', '+CONCERN_LABEL[c.kind].toLowerCase()))].join('');}
   const ARROWS={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1};
   function bindEdges(svg,view){
     const edgeEls=[...svg.querySelectorAll('.uxb-edge')];
@@ -1160,7 +1211,7 @@ const RUNTIME_SCRIPT=`(function(){
       for(const target of [el,hit])target.addEventListener('click',ev=>pickEdge(nearestEdge(ev)||id));
       el.setAttribute('tabindex','-1');
       el.setAttribute('role','button');
-      el.setAttribute('aria-label','Line'+(edge.label?' '+edge.label:'')+': '+lineEnds(view,edge));
+      el.setAttribute('aria-label','Line'+(edge.label?' '+edge.label:'')+': '+lineEnds(view,edge)+raisedOn(view,id));
       el.addEventListener('focus',()=>labelElement(id)?.classList.add('is-focused'));
       el.addEventListener('blur',()=>labelElement(id)?.classList.remove('is-focused'));
       el.addEventListener('keydown',ev=>{
@@ -1189,6 +1240,8 @@ const RUNTIME_SCRIPT=`(function(){
       }
       node.setAttribute('tabindex','0');
       node.setAttribute('role','button');
+      const raised=raisedOn(view,id);
+      if(raised&&meta)node.setAttribute('aria-label',[meta.label,meta.detail].filter(Boolean).join(', ')+raised);
       node.addEventListener('pointerenter',ev=>{if(ev.pointerType==='touch')return;hoveredId=id;if(!hoverHeld())applyHighlight();});
       node.addEventListener('pointerleave',ev=>{if(ev.pointerType==='touch')return;hoveredId=null;if(!hoverHeld())applyHighlight();});
       node.addEventListener('click',()=>pickNode(node,id));
@@ -1222,7 +1275,7 @@ const RUNTIME_SCRIPT=`(function(){
     if(pushTrail&&idx!==activeViewIndex)navStack=[...navStack,activeViewIndex];
     else if(pushTrail===undefined&&!preserve)navStack=[];
     activeViewIndex=idx;
-    if(!preserve){clearSelection();activeFlowId=null;activeStepId=null;activeInvariantId=null;}
+    if(!preserve){clearSelection();activeFlowId=null;activeStepId=null;activeInvariantId=null;activeConcernId=null;}
     viewEls.forEach((el,i)=>el.classList.toggle('is-active',i===idx));
     viewTabEls.forEach((el,i)=>{el.classList.toggle('is-active',i===idx);el.setAttribute('aria-selected',String(i===idx));});
     const view=currentView();
@@ -1270,8 +1323,8 @@ const RUNTIME_SCRIPT=`(function(){
   const downloadPngBtn=document.getElementById('arch-download-png');
   if(downloadSvgBtn)downloadSvgBtn.addEventListener('click',downloadSvg);
   if(downloadPngBtn)downloadPngBtn.addEventListener('click',downloadPng);
-  if(clearBtn)clearBtn.addEventListener('click',()=>{clearSelection();activeFlowId=null;activeStepId=null;activeInvariantId=null;renderInvariants();renderFlows();applyHighlight();syncQuery();});
-  document.addEventListener('keydown',ev=>{if(ev.key==='Escape'){clearSelection();activeFlowId=null;activeStepId=null;activeInvariantId=null;renderInvariants();renderFlows();applyHighlight();syncQuery();}});
+  if(clearBtn)clearBtn.addEventListener('click',()=>{clearSelection();activeFlowId=null;activeStepId=null;activeInvariantId=null;activeConcernId=null;renderInvariants();renderFlows();applyHighlight();syncQuery();});
+  document.addEventListener('keydown',ev=>{if(ev.key==='Escape'){clearSelection();activeFlowId=null;activeStepId=null;activeInvariantId=null;activeConcernId=null;renderInvariants();renderFlows();applyHighlight();syncQuery();}});
   /*__PPTX_CLICK__*/
   bindZoom();bindTaps();
   window.addEventListener('scroll',sizePanel,{passive:true});
@@ -1331,6 +1384,7 @@ export function renderArchitectureHtml(input:Document|Document[],options:Archite
 
  const script=RUNTIME_SCRIPT
   .replace('/*__PPTX__*/','const buildArchitecturePptx=('+buildArchitecturePptx.toString()+');')
+  .replace('/*__CONCERN_LABEL__*/',JSON.stringify(CONCERN_LABEL))
   .replace('/*__PPTX_CLICK__*/',PPTX_CLICK);
  const html=`<!DOCTYPE html>
 <html lang="en">
