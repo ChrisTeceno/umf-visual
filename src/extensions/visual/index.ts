@@ -58,6 +58,7 @@ export type VisualProvider=NonNullable<VisualDefs['node']['provider']>;
 export type VisualAttribute=VisualDefs['attribute'];
 export type VisualPart=VisualDefs['part'];
 export type VisualInvariant=VisualDefs['invariant'];
+export type VisualConcern=VisualDefs['concern'];
 export type VisualFlow=VisualDefs['flow'];
 export type VisualMessage=VisualDefs['sequence']['messages'][number];
 export type VisualSequenceNote=NonNullable<VisualDefs['sequence']['notes']>[number];
@@ -151,7 +152,7 @@ function semantics(value:Json,context:{document:Document;path:string;scope:strin
  };
  const s=v.sequence,st=v.structure,sm=v.state,t=v.timeline,c=v.comparison,m=v.metric;
  const declarations:[{id:string}[]|undefined,string,string][]=[
-  [v.annotations,'annotation','/annotations'],[v.invariants,'invariant','/invariants'],[v.groups,'group','/groups'],[v.nodes,'node','/nodes'],[v.edges,'edge','/edges'],[v.steps,'step','/steps'],[v.flows,'flow','/flows'],
+  [v.annotations,'annotation','/annotations'],[v.invariants,'invariant','/invariants'],[v.concerns,'concern','/concerns'],[v.groups,'group','/groups'],[v.nodes,'node','/nodes'],[v.edges,'edge','/edges'],[v.steps,'step','/steps'],[v.flows,'flow','/flows'],
   [s?.participants,'participant','/sequence/participants'],[s?.messages,'message','/sequence/messages'],[s?.notes,'sequence note','/sequence/notes'],
   [st?.layers,'layer','/structure/layers'],[st?.references,'reference','/structure/references'],
   [sm?.transitions,'transition','/state/transitions'],
@@ -187,6 +188,7 @@ function semantics(value:Json,context:{document:Document;path:string;scope:strin
   if(edge.toPort!==undefined&&!portsByNode.get(to.node)?.has(edge.toPort))add('VISUAL_PORT',path+'/toPort','Node '+JSON.stringify(to.node)+' declares no port '+JSON.stringify(edge.toPort));
  });
  each(v.invariants,'/invariants',(invariant,path)=>{each(invariant.scope,path+'/scope',(id,at)=>resolve(id,[],at));});
+ each(v.concerns,'/concerns',(concern,path)=>{each(concern.scope,path+'/scope',(id,at)=>resolve(id,['node','participant','edge','reference','transition','message'],at));});
  const validateStep=(step:VisualStep,path:string)=>{
   each(step.focus,path+'/focus',(id,at)=>resolve(id,[],at));
   // An unnumbered step's mark says when it happens: its when's words, or its tag.

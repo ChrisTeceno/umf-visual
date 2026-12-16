@@ -4,7 +4,7 @@
 
 The extraction owns the visual package, schema/types/semantics and behavioral
 corpus from #62. The user authorized independent repository ownership. Native interchange is governed by FEAT-035 and CONTRACT-086. The latest authored schema
-generates 1.7.0 types and manifest
+generates 1.7.0 types and manifest, adding root `concerns` (risks and open questions)
 (1.6.0 added feature `maturity`, source `links`, and two audiences)
 (1.5.0 added the `flow/architecture` form and a node provider)
 (1.4.0 added a typed diagram process/activity role and per-edge routing intent). Versions 1.0.0/1.1.0/1.2.0/1.3.0/1.4.0/1.5.0/1.6.0 retain frozen

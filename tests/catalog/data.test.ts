@@ -39,13 +39,14 @@ describe('visual interchange catalogue data', () => {
     });
     const schemaDefinition = JSON.parse(await readFile('spec/extensions/visual/schema.json', 'utf8')) as any;
     expect(catalog.language.schema.schema).toEqual(schemaDefinition);
-    expect(Object.keys(schemaDefinition.$defs)).toHaveLength(29);
+    expect(Object.keys(schemaDefinition.$defs)).toHaveLength(30);
     expect(schemaDefinition.$defs.maturity.enum).toEqual(['ga','public-preview','beta','private-preview','open','planned']);
     expect(schemaDefinition.$defs.link.required).toEqual(['label','href']);
     expect(schemaDefinition.$id).toBe('urn:umf:visual:1.7.0');
     expect(schemaDefinition.$defs.attribute).toBeDefined();
     expect(schemaDefinition.$defs.part).toBeDefined();
     expect(schemaDefinition.$defs.invariant).toBeDefined();
+    expect(schemaDefinition.$defs.concern.properties.kind.enum).toEqual(['risk','question']);
     expect(schemaDefinition.$defs.flow).toBeDefined();
     expect(schemaDefinition.$defs.multiplicity).toBeDefined();
     expect(schemaDefinition.$defs.layout).toBeDefined();

@@ -284,6 +284,7 @@ export function renderArchitectureSvg(document:Document,options:ArchitectureSvgO
  if(visual.steps?.length)omissions.push({sourcePath:BASE+'/steps',reason:'Walkthrough steps are not drawn by the static architecture SVG.'});
  if(visual.flows?.length)omissions.push({sourcePath:BASE+'/flows',reason:'Named flows are not drawn by the static architecture SVG.'});
  if(visual.invariants?.length)omissions.push({sourcePath:BASE+'/invariants',reason:'Top-level invariants are not drawn by the static architecture SVG.'});
+ if(visual.concerns?.length)omissions.push({sourcePath:BASE+'/concerns',reason:'Concerns are not drawn by the static architecture SVG.'});
  if(visual.annotations?.length)omissions.push({sourcePath:BASE+'/annotations',reason:'Free-text annotations are not drawn by the architecture SVG.'});
  for(const imp of layout.implicitEdges)omissions.push({sourcePath:BASE+'/edges/'+imp.index,reason:'Implicit edge is omitted from static wires and surfaced in interactive focus and text equivalents.'});
  for(const n of visual.nodes??[])if(n.shape&&n.shape!=='rectangle'&&n.shape!=='rounded-rectangle')omissions.push({sourcePath:BASE+'/nodes/'+nodeIndex.get(n.id)+'/shape',reason:'Architecture boxes are rounded rectangles; the declared shape is not drawn.'});

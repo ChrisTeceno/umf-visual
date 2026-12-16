@@ -137,6 +137,14 @@
       "minItems": 1,
       "description": "Diagram-level or scoped architectural invariants declared alongside the graph (for example, authority or durability guarantees)."
     },
+    "concerns": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/concern"
+      },
+      "minItems": 1,
+      "description": "Risks and open questions about the visual. Concern IDs share the visual namespace. A scope names the boxes and lines a concern is about; without one it is about the whole visual. A concern states what its author is unsure or worried about; it does not change what the graph declares."
+    },
     "sequence": {
       "$ref": "#/$defs/sequence"
     },
@@ -776,6 +784,41 @@
           "minLength": 1
         },
         "value": {
+          "type": "string",
+          "minLength": 1
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scope": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "concern": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "text"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "enum": [
+            "risk",
+            "question"
+          ],
+          "description": "risk: something that may go wrong. question: something still to be answered."
+        },
+        "text": {
           "type": "string",
           "minLength": 1
         },

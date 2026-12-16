@@ -451,6 +451,24 @@ this unanchored shared text concept. Unknown annotation content follows the
 existing retain/report-incomplete/edit-refusal rules; frozen earlier versions
 retain their own interpretation.
 
+### Visual 1.7.0 concerns
+
+Root `concerns[]` records risks and open questions about a visual of any kind.
+
+| Field | Required | Meaning |
+|---|---|---|
+| `id` | yes | Stable id in the visual's shared namespace (`VISUAL_ID`) |
+| `kind` | yes | `risk` (something that may go wrong) or `question` (something still to be answered) |
+| `text` | yes | One line that states it |
+| `detail` | no | What is known so far |
+| `scope` | no | Ids of the boxes (`node`, sequence participant) and lines (`edge`, entity reference, state transition, sequence message) it is about |
+
+A scope entry that does not exist, or names anything else, is `VISUAL_REFERENCE`. A
+concern without a scope is about the whole visual. Concerns do not change what the graph
+declares. `flow/architecture` draws them (CONTRACT-089); every other presentation lists
+`/concerns` in its omissions. Under 1.6.0 and earlier the field is retained as unknown
+content.
+
 ## Non-Normative Notes
 
 The renderer, layout engines, theme mapping and checks of the drawing (clipped text, crossings,
