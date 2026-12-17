@@ -1085,7 +1085,7 @@ describe('architecture SVG',()=>{
    invariants:['Loans per reader','Days per loan','Floors','Desks'].map((label,i)=>({id:'fact'+i,label,value:String(10*(i+1))}))});
   let built='';
   const html=()=>{if(built)return built;const page=renderArchitectureHtml([12,3,3].map((places,n)=>createVisualDocument(library(n+1,places),'test:library-'+n,'1.6.0')),{mode:'standalone'});expect(page.ok).toBe(true);if(!page.ok)throw new Error();return built=page.html;};
-  const open=async(browser:Browser,width:number,height:number)=>{const tab=await (await browser.newContext({viewport:{width,height},hasTouch:true,isMobile:width<700})).newPage();await tab.setContent(html(),{waitUntil:'load'});return tab;};
+  const open=async(browser:Browser,width:number,height:number,content=html())=>{const tab=await (await browser.newContext({viewport:{width,height},hasTouch:true,isMobile:width<700})).newPage();await tab.setContent(content,{waitUntil:'load'});return tab;};
   const box=(id:string)=>'.arch-view.is-active .uxb-node[data-id="'+id+'"]',label=(id:string)=>'.arch-view.is-active .uxb-label[data-edge="'+id+'"]',wire=(id:string)=>'.arch-view.is-active .uxb-edge[data-id="'+id+'"] path';
   /** Whether the middle of a box or label, or some point of a wire, can be seen, and where the page and the panel are. */
   const look=(tab:Page,about:string)=>tab.evaluate(about=>{
@@ -1121,6 +1121,27 @@ describe('architecture SVG',()=>{
     }
    }finally{await browser.close();}
   },120_000);
+  it('shows what a picked concern is about clear of the docked panel, and keeps it there while the buttons zoom',async()=>{
+   const ids=['b00','b011','b25','down00','side01'],visual:Visual={...library(1,12),concerns:ids.map(id=>({id:'ask-'+id,kind:'question',text:'Is '+id+' still needed?',scope:[id]}))};
+   const page=renderArchitectureHtml(createVisualDocument(visual,'test:library-asks','1.7.0'),{mode:'standalone'});expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+   const browser=await chromium.launch({headless:true});
+   try{
+    for(const [width,height] of [[390,844],[390,568],[1024,768]] as const){
+     const tab=await open(browser,width,height,page.html);
+     for(const id of ids){
+      const about=id.startsWith('b')?box(id):label(id);
+      await tab.keyboard.press('Escape');await tab.evaluate(()=>scrollTo(0,0));
+      await tab.locator('#arch-inspector [data-concern-pick="ask-'+id+'"]').dispatchEvent('click');
+      for(let i=0;i<=3;i++){
+       if(i)await tab.locator('[data-zoom="in"]').click({force:true});
+       expect([width,height,id,i,(await look(tab,about)).seen].join(' ')).toBe([width,height,id,i,true].join(' '));
+      }
+      await tab.locator('[data-zoom="fit"]').click({force:true});
+     }
+     await tab.context().close();
+    }
+   }finally{await browser.close();}
+  },60_000);
   it('leaves the page where it is when the selected part can be seen already',async()=>{
    const browser=await chromium.launch({headless:true});
    try{
