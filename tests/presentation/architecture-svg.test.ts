@@ -1138,6 +1138,25 @@ describe('architecture SVG',()=>{
    }finally{await browser.close();}
   },45_000);
  });
+ it('keeps the open maturity and evidence menu inside the window at every width',async()=>{
+  const page=renderArchitectureHtml(createVisualDocument({id:'menu-width',kind:'flow',form:'architecture',title:'Menu width',question:'Is the menu in view?',
+   evidenceStates:[{id:'verified',label:'Verified trace',mark:'Verified'},{id:'held',label:'Held for review',mark:'Held'}],
+   groups:[{id:'z',label:'Zone',role:'zone',tier:1}],
+   nodes:[{id:'a',label:'A',group:'z',maturity:'beta',evidenceState:'verified'},{id:'b',label:'B',group:'z',evidenceState:'held'}],
+   edges:[{id:'ab',from:'a',to:'b',label:'sends'}]},'test:menu-width','1.7.0'),{mode:'standalone'});
+  expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+  const browser=await chromium.launch({headless:true});
+  try{
+   for(const width of [390,720,800,900,1024,1200,1440]){
+    const tab=await (await browser.newContext({viewport:{width,height:800}})).newPage();
+    await tab.setContent(page.html,{waitUntil:'load'});
+    await tab.locator('#arch-maturity summary').click();
+    const edges=await tab.evaluate(()=>{const box=document.getElementById('arch-maturity-panel')!.getBoundingClientRect();return [Math.round(box.left),Math.round(box.right),innerWidth];});
+    expect([width,edges[0]!>=0,edges[1]!<=edges[2]!].join(' ')).toBe([width,true,true].join(' '));
+    await tab.context().close();
+   }
+  }finally{await browser.close();}
+ },45_000);
  it('filters maturity stages, opens source links, and compacts the canvas',async()=>{
   const ready=createVisualDocument({
    id:'maturity-links',kind:'flow',form:'architecture',title:'Maturity filter',question:'Which components are ready?',audience:'security',

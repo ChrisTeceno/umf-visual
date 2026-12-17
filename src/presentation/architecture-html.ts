@@ -332,8 +332,7 @@ body.arch-inline .arch-shell{padding:4px 0;gap:8px}
 .arch-maturity > summary{list-style:none;cursor:pointer;user-select:none;background:var(--arch-card);border:1px solid var(--arch-border);color:var(--arch-muted);border-radius:6px;padding:3px 9px;font-size:12px}
 .arch-maturity > summary::-webkit-details-marker{display:none}
 .arch-maturity[open] > summary{color:var(--arch-fg);border-color:var(--arch-primary)}
-.arch-maturity-panel{position:absolute;z-index:6;top:calc(100% + 4px);right:0;min-width:210px;width:max-content;max-width:min(320px,calc(100vw - 32px));max-height:60vh;overflow:auto;display:flex;flex-direction:column;gap:6px;background:var(--arch-card);border:1px solid var(--arch-border);border-radius:8px;padding:8px 10px;box-shadow:0 8px 24px rgba(15,20,25,.12)}
-@media (max-width:700px){.arch-maturity-panel{left:0;right:auto}}
+.arch-maturity-panel{position:absolute;z-index:6;top:calc(100% + 4px);left:0;min-width:210px;width:max-content;max-width:min(320px,calc(100vw - 32px));max-height:60vh;overflow:auto;display:flex;flex-direction:column;gap:6px;background:var(--arch-card);border:1px solid var(--arch-border);border-radius:8px;padding:8px 10px;box-shadow:0 8px 24px rgba(15,20,25,.12)}
 .arch-maturity-panel .arch-check{width:100%;overflow-wrap:anywhere}
 .arch-count{margin-left:auto;font-variant-numeric:tabular-nums}
 .arch-link{color:var(--arch-primary);text-decoration:none}
