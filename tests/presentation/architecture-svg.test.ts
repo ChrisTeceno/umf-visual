@@ -1182,6 +1182,34 @@ describe('architecture SVG',()=>{
    }
   }finally{await browser.close();}
  },45_000);
+ it('zooms the drawing on the gesture events of a desktop Safari pinch and does not let the page zoom',async()=>{
+  const page=renderArchitectureHtml(createVisualDocument({id:'gesture',kind:'flow',form:'architecture',title:'Gesture',question:'Does a pinch zoom?',
+   groups:[{id:'z',label:'Zone',role:'zone',tier:1}],
+   nodes:[{id:'a',label:'A',group:'z'},{id:'b',label:'B',group:'z'}],
+   edges:[{id:'ab',from:'a',to:'b',label:'sends'}]},'test:gesture','1.6.0'),{mode:'standalone'});
+  expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+  const browser=await chromium.launch({headless:true});
+  try{
+   const tab=await (await browser.newContext({viewport:{width:1440,height:900}})).newPage();
+   await tab.setContent(page.html,{waitUntil:'load'});
+   const at=await tab.locator('.arch-view.is-active .uxb-node[data-id="a"]').boundingBox();
+   const x=at!.x+at!.width/2,y=at!.y+at!.height/2;
+   // Chromium has no GestureEvent, and the page reads only its scale and position
+   const pinch=await tab.evaluate(([x,y])=>{
+    const card=document.querySelector('.arch-canvas-card')!,node=document.querySelector('.arch-view.is-active .uxb-node[data-id="a"]')!;
+    const send=(type:string,scale:number)=>{const event=Object.assign(new Event(type,{bubbles:true,cancelable:true}),{scale,clientX:x,clientY:y});card.dispatchEvent(event);return event.defaultPrevented;};
+    const before=node.getBoundingClientRect(),prevented=[send('gesturestart',1)];
+    for(const scale of [1.3,1.8,2.4])prevented.push(send('gesturechange',scale));
+    prevented.push(send('gestureend',2.4));
+    const after=node.getBoundingClientRect();
+    return {prevented,level:document.querySelector('.arch-zoom-level')!.textContent,grown:after.width/before.width};
+   },[x,y]);
+   expect(pinch.prevented).toEqual([true,true,true,true,true]);
+   expect(parseInt(pinch.level!)).toBeGreaterThan(200);
+   expect(pinch.grown).toBeGreaterThan(2);
+   await tab.context().close();
+  }finally{await browser.close();}
+ },45_000);
  it('keeps the open maturity and evidence menu inside the window at every width',async()=>{
   const page=renderArchitectureHtml(createVisualDocument({id:'menu-width',kind:'flow',form:'architecture',title:'Menu width',question:'Is the menu in view?',
    evidenceStates:[{id:'verified',label:'Verified trace',mark:'Verified'},{id:'held',label:'Held for review',mark:'Held'}],

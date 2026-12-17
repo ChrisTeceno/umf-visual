@@ -877,6 +877,20 @@ const RUNTIME_SCRIPT=`(function(){
       pinch.at=at;
     },{passive:false});
     for(const name of ['touchend','touchcancel'])canvasCard.addEventListener(name,()=>{pinch=null;});
+    // desktop Safari reports a trackpad pinch as gesture events, with the scale since the start, and zooms the whole page if they are let through
+    let gesture=null;
+    canvasCard.addEventListener('gesturestart',ev=>{
+      ev.preventDefault();
+      if(!pinch)gesture={at:{x:ev.clientX,y:ev.clientY},zoom:zoom};
+    });
+    canvasCard.addEventListener('gesturechange',ev=>{
+      ev.preventDefault();
+      if(!gesture)return;
+      const at={x:ev.clientX,y:ev.clientY};
+      zoomTo(gesture.zoom*ev.scale,gesture.at,at);
+      gesture.at=at;
+    });
+    canvasCard.addEventListener('gestureend',ev=>{ev.preventDefault();gesture=null;});
     // a turned phone or a resized window shows the whole drawing again; a browser bar that slides away changes only the height
     let width=document.documentElement.clientWidth;
     window.addEventListener('resize',()=>{const now=document.documentElement.clientWidth;if(now!==width){width=now;zoomTo(1);}});
