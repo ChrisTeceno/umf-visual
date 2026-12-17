@@ -1,6 +1,6 @@
 # Checks
 
-Main is `000bd68` (the merge of #42, 2026-12-17; it is still the newest main). The branch is `architecture-page-improvements`, the first pull request (#40), at `54bd6d0`: its eight commits ending at `c6ea9ab`, a merge commit of main (`84056d1`), and four fixes (`79a99e5`, `819eaaf`, `22bd0c3`, `54bd6d0`). The Linux run below is of `819eaaf`; the two WebKit fixes came after it and were checked on macOS and in Chromium and WebKit. The second pull request (#41, `architecture-concern-markers`) waits for an answer from the maintainer and was not touched, so its results are those of the earlier round, kept at the end of this file.
+Main is `000bd68` (the merge of #42, 2026-12-17; it is still the newest main). The branch is `architecture-page-improvements`, the first pull request (#40), at `54bd6d0`: its eight commits ending at `c6ea9ab`, a merge commit of main (`84056d1`), and four fixes (`79a99e5`, `819eaaf`, `22bd0c3`, `54bd6d0`). The Linux run below is of `54bd6d0`, the tip, and of main; an earlier Linux run of `819eaaf` (950 pass, 0 fail) was before the two WebKit fixes and is not repeated. The second pull request (#41, `architecture-concern-markers`) waits for an answer from the maintainer and was not touched, so its results are those of the earlier round, kept at the end of this file.
 
 ## Linux, with Graphviz
 
@@ -8,14 +8,14 @@ A disposable Docker container named `umf-visual-main42` with copies of the code 
 
 Every step of the `fast` and `nightly` jobs, then the install check from `release.yml`: 29 steps.
 
-| Command | main `000bd68` | branch `819eaaf` |
+| Command | main `000bd68` | branch `54bd6d0` |
 |---|---|---|
 | `bun install --frozen-lockfile --ignore-scripts` | pass | pass |
 | `bun run check:source` | pass | pass |
 | `bun run typecheck` | pass | pass |
 | `bun run fetch:lini` | pass | pass |
 | `bunx playwright install --with-deps chromium` | pass | pass |
-| `bun run test` | 930 pass, 0 fail | 950 pass, 0 fail |
+| `bun run test` | 930 pass, 0 fail | 952 pass, 0 fail |
 | `bun run build` | pass | pass |
 | `bun run test:package` | pass | pass |
 | `bun run test:native` | pass | pass |
@@ -40,8 +40,8 @@ Every step of the `fast` and `nightly` jobs, then the install check from `releas
 | `bun run test:site:profiles` | pass | pass |
 | `npm pack, fresh install, README quickstart (release.yml)` | pass | pass |
 
-- **Main has no failures of its own** on Linux, and neither has the branch, so there is nothing to compare by name. The branch has 20 more passing tests than main: 18 from the first round and 2 new ones for the two fixes.
-- **No step changed a committed file** on either commit.
+- **Main has no failures of its own** on Linux, and neither has the branch, so there is nothing to compare by name. The branch has 22 more passing tests than main: 18 from the first round and 4 new ones for the four fixes. The branch run was a fresh container (`umf-visual-main42`, removed afterwards) with Node 26.12.1, Bun 1.4.3 and Graphviz 2.43.0; main was run in an earlier container with the same versions.
+- **No step changed a committed file** on either commit (the per-step `git status` was empty).
 
 Differences from CI: arm64 instead of x64, a plain Ubuntu image plus `libatomic1` (Node needs it, and GitHub's image has it) instead of GitHub's runner image, and `bun run test` (which fetches Lini first) where the job runs `bun test`. `actions/*` steps, uploads, and the release and publish jobs were not run.
 
