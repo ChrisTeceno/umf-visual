@@ -1,6 +1,6 @@
 # Checks
 
-Main is `11d8171`. Branch 1 is `architecture-page-improvements` at `029d1b3` (the first pull request). Branch 2 is `architecture-concern-markers` at `d3e4fb3` (the second, on top of the first).
+Main is `11d8171`. Branch 1 is `architecture-page-improvements` at `c6ea9ab` (the first pull request). Branch 2 is `architecture-concern-markers` at `5a8636f` (the second, on top of the first).
 
 ## Linux, with Graphviz
 
@@ -15,7 +15,7 @@ Every step of the `fast` and `nightly` jobs, then the install check from `releas
 | `bun run typecheck` | pass | pass | pass |
 | `bun run fetch:lini` | pass | pass | pass |
 | `bunx playwright install --with-deps chromium` | pass | pass | pass |
-| `bun run test` | 927 pass, 0 fail | 943 pass, 0 fail | 951 pass, 0 fail |
+| `bun run test` | 927 pass, 0 fail | 945 pass, 0 fail | 954 pass, 0 fail |
 | `bun run build` | pass | pass | pass |
 | `bun run test:package` | pass | pass | pass |
 | `bun run test:native` | pass | pass | pass |
@@ -51,7 +51,7 @@ Differences from CI: arm64 instead of x64, a plain Ubuntu image plus `libatomic1
 |---|---|---|---|
 | `bun run check:source` | pass | pass | pass |
 | `bun run typecheck` | pass | pass | pass |
-| `bun run test` | 816 pass, 100 fail | 832 pass, 100 fail | 840 pass, 100 fail |
+| `bun run test` | 816 pass, 100 fail | 834 pass, 100 fail | 843 pass, 100 fail |
 | `bun run build` | pass | pass | pass |
 | `bun run test:package` | pass | pass | pass |
 | `bun run test:browser` | pass | pass | pass |
@@ -81,10 +81,24 @@ On macOS: `bun run check:source`, `bun run typecheck`, and `bun test` on the arc
 | `ac041d2` | Freeze umf.visual 1.6.0 and start 1.7.0 | 117 pass, 0 fail |
 | `66f4170` | Add concerns to umf.visual 1.7.0 | 120 pass, 0 fail |
 | `d3e4fb3` | Draw concerns on the architecture page, its SVG, and its PowerPoint | 123 pass, 0 fail |
+| `c6ea9ab` | Keep the selected part clear of the docked panel on a tall drawing (branch 1) | 117 pass, 0 fail |
+| `0b6c4dc` | Merge branch 1 into branch 2 | 125 pass, 0 fail |
+| `5a8636f` | Test that a picked concern stays clear of the docked panel | 126 pass, 0 fail |
 
 ## Drawings against main
 
 The SVG of each architecture fixture and the web shop example, with three option sets each: 15 comparisons, 0 differences, on both branches.
+
+## A tall drawing on a phone
+
+An invented library with 72 boxes, a long heading, three tabs and three walkthroughs, at 390 by 844, 390 by 568 and 1024 by 768 px, with the details docked. The tests are in `c6ea9ab` and, for concerns, `5a8636f`.
+
+| Check | Without the fix | With it |
+|---|---|---|
+| Select a box or a line, with or without a label | can stay behind the details | in view, clear of the details |
+| Then press Zoom in three times | a line can leave the view | stays in view |
+| Select something that is in view already | the page can move | the page does not move |
+| Pick a concern, then press Zoom in three times | its box can stay behind the details | in view |
 
 ## Pages used at 1440, 1200, 1024 and 390 px wide
 
