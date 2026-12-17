@@ -725,9 +725,16 @@ const RUNTIME_SCRIPT=`(function(){
       box=sum;return true;
     });
   }
+  /** With the drawing low in the window the docked panel cannot rise past the zoom buttons: it covers the whole drawing, hangs below the window, and moves up as the page scrolls. Scroll by what hangs below, after which it stays at its 8 px from the bottom. */
+  function settlePanel(){
+    if(covered()<0)return;
+    const over=inspectorEl.getBoundingClientRect().bottom-(window.innerHeight-8);
+    if(over>0)window.scrollBy(0,over);
+  }
   /** Bring parts into the visible area, clear of the docked panel and of the zoom buttons: inside a zoomed drawing first, and by scrolling the page only for what is left. Parts too far apart to fit with the first are left out, and a first one too large to fit shows its middle, where its name is. */
   function reveal(...els){
     if(!canvasCard)return;
+    settlePanel();
     const room=visibleArea(),shown=fitting(els.filter(el=>el&&el.getClientRects().length),room.right-room.left-24,room.floor-24);
     if(!shown.length)return;
     const shift=(start,end,lo,hi)=>{
@@ -821,8 +828,8 @@ const RUNTIME_SCRIPT=`(function(){
     if(!zoomEl||!canvasCard)return;
     zoomEl.querySelectorAll('[data-zoom]').forEach(btn=>btn.addEventListener('click',()=>{
       const area=visibleArea(),kind=btn.getAttribute('data-zoom'),place=el=>el.getBoundingClientRect();
-      // what the reader picked stays in view; once they have scrolled away from it, the middle of what they see counts
-      const parts=pickedParts(),seen=parts.filter(el=>{const q=place(el);return Math.min(q.right,area.right)-Math.max(q.left,area.left)>4&&Math.min(q.bottom,area.bottom)-Math.max(q.top,area.top)>4;});
+      // what the reader picked stays in view, a label under 4 px tall too; once they have scrolled away from it, the middle of what they see counts
+      const parts=pickedParts(),seen=parts.filter(el=>{const q=place(el);return Math.min(q.right,area.right)-Math.max(q.left,area.left)>=Math.min(4,q.width/2)&&Math.min(q.bottom,area.bottom)-Math.max(q.top,area.top)>=Math.min(4,q.height/2);});
       const q=seen.length?place(seen[0]):area,at={x:(q.left+q.right)/2,y:(q.top+q.bottom)/2};
       zoomTo(kind==='fit'?1:kind==='in'?zoom*1.5:zoom/1.5,at,at,true);
       const now=visibleArea();
@@ -1096,19 +1103,20 @@ const RUNTIME_SCRIPT=`(function(){
   }
   function edgeElement(id){return [...(currentSvg()?.querySelectorAll('.uxb-edge')||[])].find(el=>el.dataset.id===id);}
   function labelElement(id){return [...(currentSvg()?.querySelectorAll('.uxb-label')||[])].find(el=>el.dataset.edge===id);}
-  /** Select a line. Picked from the details, it may be off screen, so the drawing scrolls to it. */
+  /** Select a line. It may be off screen when picked from the details, and the panel it opens can cover it, so the drawing scrolls to it. */
   function pickEdge(id,fromDetails){
     selectedEdgeId=selectedEdgeId===id?null:id;selectedId=null;activeInvariantId=null;
     if(fromDetails)hoveredId=null;
     renderInvariants();applyHighlight();
     if(!selectedEdgeId)return;
+    settlePanel();
     if(fromDetails){
       lineOrigin=null;
       const el=edgeElement(id);
       if(el)el.focus({preventScroll:true});
       else if(inspectorEl)inspectorEl.focus({preventScroll:true});
-      reveal(...lineParts(id));
-    }else reveal(labelElement(id));
+    }
+    reveal(...lineParts(id));
   }
   /** Arrow keys walk the visible lines of one component and come back to it. Returns false when it has none. */
   function stepLine(svg,nodeId,edgeId,step){

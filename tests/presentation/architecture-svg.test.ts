@@ -2,7 +2,7 @@
 import {describe,expect,it} from 'bun:test';
 import {readFileSync} from 'node:fs';
 import {SaxesParser} from 'saxes';
-import {chromium,type Page} from 'playwright';
+import {chromium,type Browser,type Page} from 'playwright';
 import {architectureLinkTarget,resolveArchitectureMaturity} from '../../src/presentation/architecture-maturity';
 import type {Document} from '@umf/core';
 import {createVisualDocument,inspectVisual,getVisual,visualForms,type Visual} from '../../src/extensions/visual';
@@ -1071,6 +1071,73 @@ describe('architecture SVG',()=>{
    expect(await strip.innerText()).toContain(steps[1]!.title);
   }finally{await browser.close();}
  },45_000);
+ describe('a tall drawing with a long heading',()=>{
+  // a made-up library: 72 boxes in six zones, in its first view, so its line labels are about 3 px tall on a phone
+  const floors=['Reading','Lending','Catalogue','Archive','Repair','Storage'];
+  const library=(n:number,places:number):Visual=>({id:'library-'+n,kind:'flow',form:'architecture',title:'Library '+n,question:'Where does a book go after it is returned?',
+   takeaway:'A returned book is checked at the desk, sorted by floor, repaired when a page is loose, and only then put back on its shelf. Books that nobody asked for in ten years move to storage, and a reader can still order them from any desk in the building. Newspapers are kept for a year, maps are never lent, and a book from another town goes home with the next van, whatever floor it was read on.',
+   groups:floors.map((label,f)=>({id:'f'+f,label,role:'zone' as const,tier:f+1})),
+   nodes:floors.flatMap((label,f)=>Array.from({length:places},(_,i)=>({id:'b'+f+i,label:label+' desk '+(i+1),detail:'Open on weekdays',group:'f'+f}))),
+   edges:[
+    ...floors.slice(1).flatMap((_,f)=>[0,4,11].filter(i=>i<places).map(i=>({id:'down'+f+i,from:'b'+f+i,to:'b'+(f+1)+i,...(i===4?{}:{label:'cart '+(i+1)})}))),
+    ...floors.flatMap((_,f)=>[1,5].filter(i=>i+1<places).map(i=>({id:'side'+f+i,from:'b'+f+i,to:'b'+f+(i+1),...(i===1?{label:'asks'}:{})})))],
+   flows:['A novel comes back on time','A map needs a new cover','A newspaper moves to storage'].map((title,w)=>({id:'walk'+w,title,steps:floors.map((label,f)=>({id:'walk'+w+f,title:label,caption:'It stops at desk '+(w+1)+'.',focus:['b'+f+w]}))})),
+   invariants:['Loans per reader','Days per loan','Floors','Desks'].map((label,i)=>({id:'fact'+i,label,value:String(10*(i+1))}))});
+  let built='';
+  const html=()=>{if(built)return built;const page=renderArchitectureHtml([12,3,3].map((places,n)=>createVisualDocument(library(n+1,places),'test:library-'+n,'1.6.0')),{mode:'standalone'});expect(page.ok).toBe(true);if(!page.ok)throw new Error();return built=page.html;};
+  const open=async(browser:Browser,width:number,height:number)=>{const tab=await (await browser.newContext({viewport:{width,height},hasTouch:true,isMobile:width<700})).newPage();await tab.setContent(html(),{waitUntil:'load'});return tab;};
+  const box=(id:string)=>'.arch-view.is-active .uxb-node[data-id="'+id+'"]',label=(id:string)=>'.arch-view.is-active .uxb-label[data-edge="'+id+'"]',wire=(id:string)=>'.arch-view.is-active .uxb-edge[data-id="'+id+'"] path';
+  /** Whether the middle of a box or label, or some point of a wire, can be seen, and where the page and the panel are. */
+  const look=(tab:Page,about:string)=>tab.evaluate(about=>{
+   const card=document.querySelector('.arch-canvas-card')!.getBoundingClientRect(),panel=document.getElementById('arch-inspector')!.getBoundingClientRect(),floor=Math.min(innerHeight,panel.top);
+   const inside=(x:number,y:number)=>x>card.left&&x<card.right&&y>Math.max(card.top,0)&&y<Math.min(card.bottom,floor);
+   const el=document.querySelector(about)!,q=el.getBoundingClientRect();
+   const seen=el instanceof SVGPathElement?Array.from({length:200},(_,i)=>el.getPointAtLength(el.getTotalLength()*i/199).matrixTransform(el.getScreenCTM()!)).some(p=>inside(p.x,p.y)):inside(q.left+q.width/2,q.top+q.height/2);
+   return {seen,height:q.height,page:Math.round(scrollY),docked:panel.left<card.right,below:panel.bottom-innerHeight};
+  },about);
+  const lines=[0,2,4].flatMap(f=>['down'+f+'0','down'+f+'4','down'+f+'11','side'+f+'1','side'+f+'5']);
+  const pick=async(tab:Page,about:string)=>{
+   await tab.keyboard.press('Escape');await tab.evaluate(()=>scrollTo(0,0));
+   const edge=about.match(/edge[^"]*"([^"]+)"/)?.[1];
+   if(edge)await tab.locator('.arch-view.is-active .uxb-edge-hit[data-id="'+edge+'"]').dispatchEvent('click');else await tab.locator(about).dispatchEvent('click');
+  };
+  it('shows the selected box or line clear of the docked panel, and keeps it there while the buttons zoom',async()=>{
+   const browser=await chromium.launch({headless:true});
+   try{
+    for(const [width,height] of [[390,844],[390,568],[1024,768]] as const){
+     const tab=await open(browser,width,height),first=await look(tab,label('side01'));
+     if(width===390)expect(first.height).toBeLessThan(4);
+     for(const about of [...[0,1,2,3,4,5].flatMap(f=>[0,5,11].map(i=>box('b'+f+i))),...lines.map(id=>/^down.4$|5$/.test(id)?wire(id):label(id))]){
+      await pick(tab,about);
+      const at=await look(tab,about);
+      expect([width,height,about,'select',at.docked,at.seen,at.below<=0].join(' ')).toBe([width,height,about,'select',true,true,true].join(' '));
+      for(let i=1;i<=3;i++){
+       await tab.locator('[data-zoom="in"]').click({force:true});
+       expect([width,height,about,'zoom',i,(await look(tab,about)).seen].join(' ')).toBe([width,height,about,'zoom',i,true].join(' '));
+      }
+      await tab.locator('[data-zoom="fit"]').click({force:true});
+     }
+     await tab.context().close();
+    }
+   }finally{await browser.close();}
+  },120_000);
+  it('leaves the page where it is when the selected part can be seen already',async()=>{
+   const browser=await chromium.launch({headless:true});
+   try{
+    for(const [width,height] of [[390,844],[390,568],[1024,768]] as const){
+     const tab=await open(browser,width,height);
+     // a little further down, so a taller panel has room as well
+     await pick(tab,box('b10'));await tab.evaluate(()=>scrollBy(0,60));
+     const at=await look(tab,box('b10'));
+     for(const about of [box('b11'),label('side11'),box('b10')]){
+      if(about.includes('node'))await tab.locator(about).dispatchEvent('click');else await tab.locator('.arch-view.is-active .uxb-edge-hit[data-id="side11"]').dispatchEvent('click');
+      expect([width,height,about,await look(tab,about).then(now=>[now.seen,now.page].join())].join(' ')).toBe([width,height,about,[true,at.page].join()].join(' '));
+     }
+     await tab.context().close();
+    }
+   }finally{await browser.close();}
+  },45_000);
+ });
  it('filters maturity stages, opens source links, and compacts the canvas',async()=>{
   const ready=createVisualDocument({
    id:'maturity-links',kind:'flow',form:'architecture',title:'Maturity filter',question:'Which components are ready?',audience:'security',
