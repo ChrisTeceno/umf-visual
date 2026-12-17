@@ -1138,6 +1138,27 @@ describe('architecture SVG',()=>{
    }finally{await browser.close();}
   },45_000);
  });
+ it('opens and selects on the inline widget without a page error',async()=>{
+  const page=renderArchitectureHtml(createVisualDocument({id:'inline-select',kind:'flow',form:'architecture',title:'Inline select',question:'Does the widget run?',
+   groups:[{id:'z',label:'Zone',role:'zone',tier:1}],
+   nodes:[{id:'a',label:'A',group:'z'},{id:'b',label:'B',group:'z'}],
+   edges:[{id:'ab',from:'a',to:'b',label:'sends'}]},'test:inline-select','1.6.0'),{mode:'inline'});
+  expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+  const browser=await chromium.launch({headless:true});
+  try{
+   for(const width of [1440,390]){
+    const tab=await (await browser.newContext({viewport:{width,height:800}})).newPage();
+    const errors:string[]=[];
+    tab.on('pageerror',error=>errors.push(error.message));
+    await tab.setContent(page.html,{waitUntil:'load'});
+    await tab.locator('.uxb-node[data-id="a"]').dispatchEvent('click');
+    await tab.locator('.uxb-edge-hit[data-id="ab"]').dispatchEvent('click');
+    expect([width,errors.join()].join(' ')).toBe(width+' ');
+    expect(await tab.locator('.uxb-edge.is-selected,.uxb-edge-hit.is-selected,.uxb-node.is-selected').count()).toBeGreaterThan(0);
+    await tab.context().close();
+   }
+  }finally{await browser.close();}
+ },45_000);
  it('keeps the open maturity and evidence menu inside the window at every width',async()=>{
   const page=renderArchitectureHtml(createVisualDocument({id:'menu-width',kind:'flow',form:'architecture',title:'Menu width',question:'Is the menu in view?',
    evidenceStates:[{id:'verified',label:'Verified trace',mark:'Verified'},{id:'held',label:'Held for review',mark:'Held'}],

@@ -814,7 +814,7 @@ const RUNTIME_SCRIPT=`(function(){
   }
   /** How far the open panel, docked under the drawing, reaches over the card; -1 when it is closed or beside the drawing. */
   function covered(){
-    if(!inspectorEl.classList.contains('is-open')||inspectorEl.getBoundingClientRect().left>=canvasCard.getBoundingClientRect().right)return -1;
+    if(!inspectorEl||!inspectorEl.classList.contains('is-open')||inspectorEl.getBoundingClientRect().left>=canvasCard.getBoundingClientRect().right)return -1;
     return Math.max(0,canvasCard.getBoundingClientRect().bottom-visibleArea().floor);
   }
   /** A zoomed drawing scrolls in its card both ways. The card may grow to three quarters of the window, or stay as tall as the whole drawing was. With a height to hold it keeps that, and can scroll its end clear of the docked panel, so the page and the zoom buttons stay where they are. */
