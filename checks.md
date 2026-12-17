@@ -1,6 +1,6 @@
 # Checks
 
-Main is `000bd68` (the merge of #42, 2026-12-17; it is still the newest main). The branch is `architecture-page-improvements`, the first pull request (#40), at `819eaaf`: its eight commits ending at `c6ea9ab`, a merge commit of main (`84056d1`), and two fixes (`79a99e5`, `819eaaf`). The second pull request (#41, `architecture-concern-markers`) waits for an answer from the maintainer and was not touched, so its results are those of the earlier round, kept at the end of this file.
+Main is `000bd68` (the merge of #42, 2026-12-17; it is still the newest main). The branch is `architecture-page-improvements`, the first pull request (#40), at `54bd6d0`: its eight commits ending at `c6ea9ab`, a merge commit of main (`84056d1`), and four fixes (`79a99e5`, `819eaaf`, `22bd0c3`, `54bd6d0`). The Linux run below is of `819eaaf`; the two WebKit fixes came after it and were checked on macOS and in Chromium and WebKit. The second pull request (#41, `architecture-concern-markers`) waits for an answer from the maintainer and was not touched, so its results are those of the earlier round, kept at the end of this file.
 
 ## Linux, with Graphviz
 
@@ -47,11 +47,11 @@ Differences from CI: arm64 instead of x64, a plain Ubuntu image plus `libatomic1
 
 ## macOS, without Graphviz
 
-| Command | main `000bd68` | branch `819eaaf` |
+| Command | main `000bd68` | branch `54bd6d0` |
 |---|---|---|
 | `bun run check:source` | pass | pass |
 | `bun run typecheck` | pass | pass |
-| `bun run test` | 819 pass, 100 fail | 839 pass, 100 fail |
+| `bun run test` | 819 pass, 100 fail | 841 pass, 100 fail |
 
 The 100 failures are the same 100 tests by name on both commits (compared with `comm` on the sorted `(fail)` lines: no test fails on the branch that does not fail on main, and none fails on main only). All 100 come from the missing Graphviz and pass in the container. The Mac run of the merged tree before the two fixes showed 101 failures; the extra one, `boundary rejects private SDK and sibling source imports`, failed only because the clone sat in a folder named `umf`, which that test's `../../umf/src/index` path resolves into `src`. It passes in a folder with any other name, and that is how the numbers above were taken.
 
@@ -64,6 +64,8 @@ On macOS: `bun run check:source`, `bun run typecheck`, and `bun test` on the arc
 | `84056d1` | Merge main into architecture-page-improvements | 120 pass, 0 fail |
 | `79a99e5` | Keep the maturity and evidence menu inside the window when the controls wrap | 121 pass, 0 fail |
 | `819eaaf` | Do not read the details panel on the inline widget when checking what the panel covers | 122 pass, 0 fail |
+| `22bd0c3` | Reserve the details panel's height before scrolling it, so a hover does not scroll the page in WebKit | not run on its own; the whole suite passes at `54bd6d0` |
+| `54bd6d0` | Zoom the drawing on the gesture events of a desktop Safari pinch | not run on its own; the whole suite passes at `54bd6d0` |
 
 The eight earlier commits are as in the first round and were not changed.
 
@@ -73,6 +75,8 @@ The eight earlier commits are as in the first round and were not changed.
 |---|---|---|
 | keeps the open maturity and evidence menu inside the window at every width | left edge of the menu at 720 px is off the page | menu inside the window at 390, 720, 800, 900, 1024, 1200 and 1440 px |
 | opens and selects on the inline widget without a page error | `Cannot read properties of null (reading 'classList')` three times | no page error at 1440 and 390 px |
+| does not shorten the page while the details change under a pointer | the page is 1253 px tall while the panel is scrolled, against 1413 before | not shorter |
+| zooms the drawing on the gesture events of a desktop Safari pinch and does not let the page zoom | zoom stays 100% and the events are not cancelled | zoom above 200%, every event cancelled |
 
 #42's own tests (`tests/presentation/architecture-evidence.test.ts` and the six other test files it touched) pass unchanged. None of those files differs from main.
 
@@ -100,7 +104,31 @@ Chromium, at 1440, 1024 and 390 px (390 by 844 and, for the docked panel, also 3
 | Select every box and every line of both pages at 1024 and 390 px, then press Zoom in three times | 41 parts on the web shop and 8 on the watershed page, each in view and clear of the docked panel, before and after each zoom press; no page errors |
 | Inline widget | marks drawn, menu opens inside the window, filter works, no page error after `819eaaf` |
 
-WebKit and a real phone were not used in this round.
+## Playwright's WebKit
+
+Playwright 1.63.0 with its WebKit build 2359 (WebKit 26.6, user agent `Version/26.6 Safari/605.1.15`), installed into this run's own folder, on the Mac (macOS 26.4, arm64), the same machine as the Chromium runs. It is the Safari engine, not the Safari app, and not a phone. Built from `819eaaf`, then `54bd6d0` for the last rows. Pages: the web shop, the watershed fixture with a walkthrough, the web shop with evidence states, an invented tall drawing of 72 boxes, and the inline widget (the web shop, with evidence states, and the watershed fixture). Sizes: 1440 by 900, 1024 by 768, 390 by 844 and 390 by 568, the last two with touch.
+
+| Check | Result |
+|---|---|
+| Page errors, network requests | none, on every page and size |
+| Layout (drawing, details column, docked panel, zoom buttons) against Chromium | same positions, except 15 px of scroll bar width at 1440 in Chromium and 4 to 6 px of text height on the tall drawing |
+| Select every box (mouse click, or touch tap at 390) and every line (click event) of the three small pages at all four sizes, 45 parts of the tall one, then press Zoom in three times | after `22bd0c3`, every part selected and in view, clear of the docked panel, before and after each press |
+| Same, before `22bd0c3` | 22 failures at 1024 by 768 only: moving the pointer over the drawing scrolled the page by 56 px, so the click landed on a line or on nothing; Chromium: 0 |
+| Zoom by the button, Ctrl and wheel, Cmd and wheel (1440, 1024) | all zoom (149% for one notch); a plain wheel scrolls the page |
+| Trackpad pinch as gesture events (sent from a script) | before `54bd6d0`: nothing happens; after: 220%, every event cancelled |
+| Touch pinch | cannot be simulated: WebKit on the desktop throws on `new Touch`, so it was not tried here |
+| Filter menu inside the window, first checkbox clickable | at 320, 360, 390, 600, 700, 701, 768, 900, 1024, 1200, 1440 and 1920 px |
+| Filter with a box selected, with a line selected | selection cleared, details back to the overview, `hide-evidence` in the address, at 1440, 1024 and 390 px |
+| Walkthrough steps 1 to 4, Previous, then a filter during a step | each step shows its own title; the address carries `flow`, `step` and `hide-evidence` |
+| Share link reopened | same filters, same step |
+| SVG download | 26,793 bytes, drawn boxes present, 10 evidence marks, the hidden state's marks absent |
+| PNG download | 3660 by 3010, about 514 KB, opened and looked at: the drawing without the hidden boxes |
+| PowerPoint download (1440) | 73,384 bytes, a valid zip with 20 files |
+| Light and dark themes, three pages and sizes | background white and `rgb(15, 20, 25)`; screenshots looked right |
+
+The same scripts run in Chromium on `54bd6d0` give no failures, and the gesture row also zooms there (Chromium needs the events to be sent as plain events).
+
+Not tested: the Safari app, a real iPhone or iPad, and a real trackpad.
 
 ## Pictures
 
@@ -108,11 +136,11 @@ The pictures on the review page are of the web shop example, which declares no e
 
 ## Privacy
 
-Searched the commit messages and added lines of the three new commits and of the merge, the patch files, the example pages, `review.html`, `pr-1.md` and this file for the client and company names the brief lists, for local paths (home folders, temporary folders, run folders) and for names of this machine, and checked the author and committer of every commit from main to the tip and of the commit on `review-assets`: no hit, and the only address is the noreply address.
+Searched the commit messages and added lines of the five new commits and of the merge, the patch files, the example pages, `review.html`, `pr-1.md` and this file for the client and company names the brief lists, for local paths (home folders, temporary folders, run folders) and for names of this machine, and checked the author and committer of every commit from main to the tip and of the commit on `review-assets`: no hit, and the only address is the noreply address.
 
 ## Patch files
 
-`patches/1/` has the commits of the first pull request as `git format-patch` writes them (`0001` to `0008` are the eight commits as before and apply to the old main `11d8171`; `0009` and `0010` are the two fixes and apply on top of the branch), and `pr-40-on-main-000bd68.patch`, one diff from `000bd68` to `819eaaf` that applies to the current main with `git apply`. Applied to `000bd68`, it gives a tree identical to the branch tip (checked by comparing tree hashes). The per-commit patches do not apply to the new main: the merge commit holds the conflict resolution, which a patch series cannot.
+`patches/1/` has the commits of the first pull request as `git format-patch` writes them (`0001` to `0008` are the eight commits as before and apply to the old main `11d8171`; `0009` to `0012` are the four fixes and apply on top of the branch), and `pr-40-on-main-000bd68.patch`, one diff from `000bd68` to `54bd6d0` that applies to the current main with `git apply`. Applied to `000bd68`, it gives a tree identical to the branch tip (checked by comparing tree hashes). The per-commit patches do not apply to the new main: the merge commit holds the conflict resolution, which a patch series cannot.
 
 ## Earlier round: main `11d8171`, before #42
 

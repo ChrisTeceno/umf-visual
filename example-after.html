@@ -999,6 +999,20 @@ window.__UMF_ARCH_VIEWS__=[{"nameSize":20,"id":"web-shop","docId":"visual:web-sh
       pinch.at=at;
     },{passive:false});
     for(const name of ['touchend','touchcancel'])canvasCard.addEventListener(name,()=>{pinch=null;});
+    // desktop Safari reports a trackpad pinch as gesture events, with the scale since the start, and zooms the whole page if they are let through
+    let gesture=null;
+    canvasCard.addEventListener('gesturestart',ev=>{
+      ev.preventDefault();
+      if(!pinch)gesture={at:{x:ev.clientX,y:ev.clientY},zoom:zoom};
+    });
+    canvasCard.addEventListener('gesturechange',ev=>{
+      ev.preventDefault();
+      if(!gesture)return;
+      const at={x:ev.clientX,y:ev.clientY};
+      zoomTo(gesture.zoom*ev.scale,gesture.at,at);
+      gesture.at=at;
+    });
+    canvasCard.addEventListener('gestureend',ev=>{ev.preventDefault();gesture=null;});
     // a turned phone or a resized window shows the whole drawing again; a browser bar that slides away changes only the height
     let width=document.documentElement.clientWidth;
     window.addEventListener('resize',()=>{const now=document.documentElement.clientWidth;if(now!==width){width=now;zoomTo(1);}});
@@ -1150,9 +1164,9 @@ window.__UMF_ARCH_VIEWS__=[{"nameSize":20,"id":"web-shop","docId":"visual:web-sh
         }
         inspectorEl.innerHTML=html;
       }
-      if(inspectorEl.querySelector('.arch-insp-title')?.textContent!==shown)inspectorEl.scrollTop=0;
-      // shorter details under a pointer must not shorten the page and move the drawing
+      // shorter details under a pointer must not shorten the page and move the drawing; the scroll reset below lays the page out, so this comes first
       if(canvasCard)inspectorEl.style.minHeight=n&&!inspectorEl.classList.contains('is-open')?tall+'px':'';
+      if(inspectorEl.querySelector('.arch-insp-title')?.textContent!==shown)inspectorEl.scrollTop=0;
       sizePanel();
       if(cardHeight&&!inspectorEl.classList.contains('is-open'))sizeCard(0);
       inspectorEl.querySelectorAll('[data-close-details]').forEach(btn=>btn.addEventListener('click',()=>{
