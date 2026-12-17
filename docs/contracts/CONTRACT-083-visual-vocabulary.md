@@ -1,6 +1,6 @@
 # CONTRACT-083: Visual vocabulary
 
-**Profiles:** frozen `umf.visual` 1.0.0/1.1.0/1.2.0/1.3.0/1.4.0/1.5.0, plus additive 1.6.0 below. **Native representation:** UMF
+**Profiles:** frozen `umf.visual` 1.0.0/1.1.0/1.2.0/1.3.0/1.4.0/1.5.0/1.6.0, plus additive 1.7.0 below. **Native representation:** UMF
 JSON/YAML with the visual package registered. No renderer, layout or Mermaid output is claimed.
 
 ## Purpose
@@ -211,6 +211,19 @@ above carries the meaning and a producer has not shown a case it cannot express.
 | `metric/stat` | Exactly one series; `good` declared |
 | `metric/bar`, `metric/line` | `axis` declared; `line` series have at least two points |
 | `metric/meter` | Exactly one series; `target` and `good` declared |
+
+### Architecture evidence states (1.7.0)
+
+A `flow/architecture` visual may declare an ordered `evidenceStates` array. Each entry
+has an `id` using the ordinary visual ID syntax, a nonblank `label` for the filter, and
+a nonblank `mark` of at most eight characters for the canvas. IDs are unique within
+the array. A node may reference one declaration by setting `evidenceState` to its ID.
+The reference is local to the document and independent of the node’s `status`,
+`statusLabel`, and `maturity`. For example, a node with `maturity: beta` can use
+`evidenceState: verified` with a declared mark of `Verified`.
+
+See the [watershed monitoring fixture](../../fixtures/visual/architecture/watershed-monitoring.json)
+for a complete document.
 
 ## Precedence and Compatibility
 
