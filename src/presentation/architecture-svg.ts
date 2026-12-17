@@ -9,7 +9,7 @@ import type {Document} from '@umf/core';
 import {getVisual,inspectVisual,type Visual} from '../extensions/visual';
 import type {PresentationApproximation,PresentationDiagnostic,PresentationElement,PresentationOmission} from './compile';
 import {layoutArchitecture,textWidth,type ArchLayout,type ArchOptions,type ArchRoute} from './architecture-layout';
-import {MATURITY_INDICATOR,resolveArchitectureMaturity,type ArchitectureMaturity} from './architecture-maturity';
+import {MATURITY_INDICATOR,resolveArchitectureMaturity} from './architecture-maturity';
 
 export interface ArchitectureSvgOptions extends ArchOptions {
  /** Draw the title above the first band. Default false: a figure caption normally carries it. */
@@ -95,11 +95,10 @@ function badge(kind:string|undefined,cx:number,cy:number,color:string,compact:bo
  const dy=compact?Math.round(entry[2]*0.78*10)/10:entry[2];
  return base+`<text x="${num(cx)}" y="${num(cy+dy)}" text-anchor="middle" style="fill:#FFFFFF;font-size:${size}px;font-weight:700">${entry[0]}</text>`;
 }
-function maturityChip(stage:ArchitectureMaturity,right:number,top:number,compact:boolean,fill:string):string {
- const label=MATURITY_INDICATOR[stage];
+function nodeChip(label:string,attributes:string,right:number,top:number,compact:boolean,colors:{fill:string;ink?:string},title?:string):string {
  const size=compact?9:10,padX=compact?4:5,h=compact?12:14;
  const w=Math.ceil(textWidth(label,size,true)+padX*2),x=right-w;
- return `<g class="uxb-maturity" data-maturity="${esc(stage)}"><rect x="${num(x)}" y="${num(top)}" width="${num(w)}" height="${num(h)}" rx="3" style="fill:${fill}"/><text x="${num(x+w/2)}" y="${num(top+(compact?9:10.5))}" text-anchor="middle" style="fill:#FFFFFF;font-size:${size}px;font-weight:700">${esc(label)}</text></g>`;
+ return `<g ${attributes}>${title?`<title>${esc(title)}</title>`:''}<rect x="${num(x)}" y="${num(top)}" width="${num(w)}" height="${num(h)}" rx="3" style="fill:${colors.fill}"/><text x="${num(x+w/2)}" y="${num(top+(compact?9:10.5))}" text-anchor="middle" style="fill:${colors.ink??'#FFFFFF'};font-size:${size}px;font-weight:700">${esc(label)}</text></g>`;
 }
 const arrow=(p:[number,number],q:[number,number],color:string,compact:boolean)=>{
  const len=compact?8:10,half=compact?3.6:4.5;
@@ -136,6 +135,7 @@ export function renderArchitectureSvg(document:Document,options:ArchitectureSvgO
  const edgeLabels=options.edgeLabels??'always';
  const showLegend=options.showLegend!==false;
  const paint=createPaint(staticColors);
+ const evidenceStates=new Map(visual.evidenceStates?.map(state=>[state.id,state]));
  const layout=layoutArchitecture(visual,{width,compact});
  const M=layout.metrics;
  const title=visual.title??visual.question;
@@ -229,8 +229,11 @@ export function renderArchitectureSvg(document:Document,options:ArchitectureSvgO
    b.detailLines.forEach((line,i)=>s.push(`<text class="uxb-node-detail" x="${num(cx)}" y="${num(top+M.lineName*b.nameLines.length+M.detailSize+M.lineDetail*i)}" text-anchor="middle" style="fill:${paint.subInk};font-size:${M.detailSize}px">${esc(line)}</text>`));
   }
   s.push(badge(b.provider,b.x+(compact?11:14),b.y+2,stroke,compact,paint.bg));
-  if(nodeMaturity)s.push(maturityChip(nodeMaturity,b.x+b.w-(compact?6:8),b.y+(compact?3:5),compact,paint.header));
-  // bottom right, because the maturity chip owns the top right corner
+  const chipRight=b.x+b.w-(compact?6:8),chipTop=b.y+(compact?3:5);
+  if(nodeMaturity)s.push(nodeChip(MATURITY_INDICATOR[nodeMaturity],`class="uxb-maturity" data-maturity="${esc(nodeMaturity)}"`,chipRight,chipTop,compact,{fill:paint.header}));
+  const evidence=b.node.evidenceState?evidenceStates.get(b.node.evidenceState):undefined;
+  if(evidence)s.push(nodeChip(evidence.mark,`class="uxb-evidence-state" data-evidence-state="${esc(evidence.id)}"`,chipRight,chipTop+(nodeMaturity?(compact?14:16):0),compact,{fill:paint.ink,ink:paint.bg},evidence.label));
+  // The node chips use the top right corner.
   if(drillSet.has(b.id))s.push(`<text class="uxb-drill" x="${num(b.x+b.w-4)}" y="${num(b.y+b.h-4)}" text-anchor="end" aria-hidden="true" style="fill:${stroke};font-size:${compact?10:12}px;font-weight:650">↗</text>`);
   if(b.provider==='user'||(layout.colorMode==='role'&&b.node.role==='actor')){
    const sc=compact?0.75:1;

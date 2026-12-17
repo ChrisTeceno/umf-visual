@@ -859,7 +859,7 @@ instead of `neato -n2` ignores the fixed positions and stacks the cards.
 
 `renderArchitectureSvg(document, {width?, compact?, showTitle?, staticColors?, transparentBackground?, edgeLabels?, showLegend?})`, exported by `/presentation`
 with `layoutArchitecture` and `renderArchitectureHtml`, draws a `flow/architecture`
-document (`umf.visual` 1.5.0 or 1.6.0) as a deterministic SVG with no native runtime and no
+document (`umf.visual` 1.5.0 through 1.7.0) as a deterministic SVG with no native runtime and no
 browser. It is not a `compilePresentation` backend: it returns the SVG, its size,
 the computed layout (boxes with optional internal `parts`, zones, routed wires,
 implicit foundation edges, and label pills), an element map for every
@@ -906,7 +906,9 @@ Layout rules (normative for this renderer):
    properties with hex fallbacks; semantic `data-*` attributes (`data-id`,
    `data-role`, `data-status`, `data-maturity`, `data-from`, `data-to`, `data-edge`,
    `data-reveal`) allow interactive shells to attach without scraping geometry. A
-   resolved `maturity` also draws a short white indicator on the node. Source
+   resolved `maturity` also draws a short white indicator on the node. In 1.7.0,
+   a referenced evidence state draws its own mark with a `data-evidence-state`
+   attribute. Source
    `links` are omitted from the static drawing, as is part and connection `maturity`; both are reported as omissions. The legend lists only what the
    drawing uses.
 
@@ -945,3 +947,12 @@ reported as an omission. The PowerPoint download draws no maturity; it says so i
 its speaker notes and the view's omissions list it.
 
 The same document always produces the same bytes.
+
+### Evidence state filtering and downloads (1.7.0)
+
+The architecture viewer adds evidence states declared by the active view to the maturity
+menu in declaration order, with counts of matching nodes. A hidden state hides those
+nodes and their incident connections. The active view’s `hide-evidence` query parameter
+lists hidden evidence IDs, separated by commas. SVG and PNG downloads show the marks
+of visible nodes. The PowerPoint download preserves the visibility filter and describes
+the omission of the marks in its slide notes.

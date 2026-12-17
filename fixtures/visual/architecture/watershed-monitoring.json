@@ -1,0 +1,42 @@
+{
+  "umf": "0.10.0",
+  "id": "visual:watershed-monitoring",
+  "vocabularies": {
+    "umf.visual": {
+      "version": "1.7.0"
+    }
+  },
+  "extensions": {
+    "umf.visual": {
+      "id": "watershed-monitoring",
+      "kind": "flow",
+      "form": "architecture",
+      "title": "Watershed monitoring",
+      "question": "What evidence supports each component?",
+      "evidenceStates": [
+        { "id": "verified", "label": "Verified trace", "mark": "Verified" },
+        { "id": "planned", "label": "Planned", "mark": "Planned" },
+        { "id": "held", "label": "Held for review", "mark": "Held" },
+        { "id": "pending", "label": "Pending qualification", "mark": "Pending" },
+        { "id": "illustrative", "label": "Illustrative", "mark": "Example" }
+      ],
+      "groups": [
+        { "id": "field", "label": "Field", "role": "zone", "tier": 1 },
+        { "id": "lab", "label": "Lab", "role": "zone", "tier": 2 }
+      ],
+      "nodes": [
+        { "id": "gauge", "label": "River gauge", "group": "field", "maturity": "beta", "evidenceState": "verified", "parts": [{ "id": "sensor", "label": "Level sensor" }] },
+        { "id": "relay", "label": "Radio relay", "group": "field", "evidenceState": "verified" },
+        { "id": "sampler", "label": "Water sampler", "group": "field", "status": "decided", "evidenceState": "planned" },
+        { "id": "analyzer", "label": "Sample analyzer", "group": "lab", "status": "decided", "evidenceState": "held" },
+        { "id": "store", "label": "Reading store", "group": "lab", "status": "unknown", "evidenceState": "pending" },
+        { "id": "dashboard", "label": "Public dashboard", "group": "lab", "evidenceState": "illustrative" }
+      ],
+      "edges": [
+        { "id": "telemetry", "from": "relay", "to": "store", "label": "sends readings" },
+        { "id": "sample", "from": "sampler", "to": "analyzer", "status": "decided", "label": "sends samples" }
+      ]
+    }
+  },
+  "modules": []
+}

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:umf:visual:1.6.0",
-  "title": "UMF visual vocabulary 1.5.0",
+  "$id": "urn:umf:visual:1.7.0",
+  "title": "UMF visual vocabulary 1.7.0",
   "type": "object",
   "required": [
     "id",
@@ -157,6 +157,13 @@
     },
     "layout": {
       "$ref": "#/$defs/layout"
+    },
+    "evidenceStates": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/evidenceState"
+      },
+      "description": "Document-local evidence states in filter order for flow/architecture."
     }
   },
   "$defs": {
@@ -483,6 +490,10 @@
           },
           "minItems": 1,
           "description": "Sources that ground this component."
+        },
+        "evidenceState": {
+          "$ref": "#/$defs/id",
+          "description": "Reference to a declared evidence state in this architecture document."
         }
       }
     },
@@ -1751,6 +1762,29 @@
           }
         }
       ]
+    },
+    "evidenceState": {
+      "type": "object",
+      "required": [
+        "id",
+        "label",
+        "mark"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "mark": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8,
+          "description": "Short text displayed on each node that uses this state."
+        }
+      }
     }
   }
 }
