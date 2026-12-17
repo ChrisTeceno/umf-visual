@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * Self-contained interactive HTML renderer for one or more `flow`/`architecture` documents (`umf.visual` 1.5.0 and 1.6.0).
+ * Self-contained interactive HTML renderer for one or more `flow`/`architecture` documents (`umf.visual` 1.5.0 through 1.7.0).
  * Pure browser-compatible TypeScript with zero external dependencies, CDN links, or native runtimes:
  * builds directly on `renderArchitectureSvg` and its semantic `data-*` DOM contract.
  * The page deep-links the open view, walkthrough step, internals, planned edges, and theme through the
@@ -44,7 +44,7 @@ interface RuntimeLink {label:string;href?:string;kind?:string}
 interface RuntimePart {id?:string;label:string;maturity?:ArchitectureMaturity}
 interface RuntimeNode {
  id:string;label:string;detail?:string;role?:string;provider?:string;status?:string;statusLabel?:string;
- maturity?:ArchitectureMaturity;summary?:string;attributes?:{label:string;value:string}[];artifacts?:string[];
+ maturity?:ArchitectureMaturity;evidenceState?:string;summary?:string;attributes?:{label:string;value:string}[];artifacts?:string[];
  links?:RuntimeLink[];parts?:RuntimePart[];drilldown?:string;zone:string;group?:string;partLabels:Record<string,string>;
 }
 interface RuntimeEdge {
@@ -62,12 +62,14 @@ interface RuntimeFlow {
  steps:{id:string;title:string;caption?:string;focus:string[];when?:string;tag?:string}[];
 }
 interface RuntimeInvariant {id:string;label:string;value?:string;detail?:string;scope?:string[]}
+interface FilterOption {id:string;label:string;count:number;kind:'maturity'|'evidence'}
 interface RuntimeView {
  /** Size of a box name in the drawing's own units; the zoom limit comes from it. */
  nameSize:number;
  id:string;docId:string;title:string;question:string;takeaway?:string;
  hasPlanned:boolean;hasForbidden:boolean;
  nodes:Record<string,RuntimeNode>;edges:RuntimeEdge[];zones:RuntimeZone[];invariants:RuntimeInvariant[];flows:RuntimeFlow[];
+ filters:FilterOption[];filterTitle:string;
  omissions:string[];
  pptx:ArchitecturePptxPayload;
 }
@@ -96,18 +98,32 @@ function maturityFields(source:{maturity?:string;status?:string;statusLabel?:str
  const links=runtimeLinks(source.links);
  return {...(maturity?{maturity}:{}),...(links?{links}:{})};
 }
-function maturityCounts(view:RuntimeView):Partial<Record<ArchitectureMaturity,number>> {
- const counts:Partial<Record<ArchitectureMaturity,number>>={};
- const add=(stage?:ArchitectureMaturity)=>{if(stage)counts[stage]=(counts[stage]??0)+1;};
- for(const node of Object.values(view.nodes)){add(node.maturity);for(const part of node.parts??[])add(part.maturity);}
- for(const edge of view.edges)add(edge.maturity);
- return counts;
+function filterOptions(nodes:RuntimeNode[],edges:RuntimeEdge[],states:Visual['evidenceStates']):FilterOption[] {
+ const maturity=new Map<string,number>(),evidence=new Map<string,number>();
+ const add=(counts:Map<string,number>,id?:string)=>{if(id)counts.set(id,(counts.get(id)??0)+1);};
+ for(const node of nodes){
+  add(maturity,node.maturity);
+  add(evidence,node.evidenceState);
+  for(const part of node.parts??[])add(maturity,part.maturity);
+ }
+ for(const edge of edges)add(maturity,edge.maturity);
+ const options:FilterOption[]=MATURITY_CATALOG.flatMap(stage=>{
+  const count=maturity.get(stage.id);
+  return count?[{...stage,count,kind:'maturity'}]:[];
+ });
+ const both=options.length>0;
+ for(const state of states??[]){
+  options.push({id:state.id,label:both?'Evidence · '+state.label:state.label,count:evidence.get(state.id)??0,kind:'evidence'});
+ }
+ return options;
+}
+function filterTitle(options:FilterOption[]):string {
+ const evidence=options.some(option=>option.kind==='evidence');
+ return evidence?(options[0]?.kind==='maturity'?'Maturity & evidence':'Evidence'):'Maturity';
 }
 function maturityMenu(view:RuntimeView):string {
- const counts=maturityCounts(view);
- const present=MATURITY_CATALOG.filter(stage=>counts[stage.id]);
- const panel=present.map(stage=>`<label class="arch-check"><input type="checkbox" data-maturity-stage="${stage.id}" checked /> ${esc(stage.label)} <span class="arch-count">${counts[stage.id]}</span></label>`).join('');
- return `<details class="arch-maturity" id="arch-maturity"${present.length?'':' hidden'}><summary>Maturity</summary><div id="arch-maturity-panel" class="arch-maturity-panel">${panel}</div></details>`;
+ const panel=view.filters.map(option=>`<label class="arch-check"><input type="checkbox" data-${option.kind}-stage="${esc(option.id)}" checked /> ${esc(option.label)} <span class="arch-count">${option.count}</span></label>`).join('');
+ return `<details class="arch-maturity" id="arch-maturity"${view.filters.length?'':' hidden'}><summary>${esc(view.filterTitle)}</summary><div id="arch-maturity-panel" class="arch-maturity-panel">${panel}</div></details>`;
 }
 
 /** What the page and its PowerPoint download leave out, in place of the static drawing's link notes. */
@@ -119,6 +135,7 @@ function htmlOmissions(visual:Visual,drawn:PresentationOmission[],mode:'inline'|
  (visual.nodes??[]).forEach((n,i)=>{
   links(n.links,base+'/nodes/'+i);
   stage(n.maturity,base+'/nodes/'+i);
+  if(n.evidenceState)out.push({sourcePath:base+'/nodes/'+i+'/evidenceState',reason:'Evidence states are not drawn in the PowerPoint download.'});
   (n.parts??[]).forEach((part,j)=>{if(part.maturity)out.push({sourcePath:base+'/nodes/'+i+'/parts/'+j+'/maturity',reason:'Part maturity is used by the maturity filter but not drawn, including in the PowerPoint download.'});});
  });
  (visual.edges??[]).forEach((e,i)=>{
@@ -146,7 +163,7 @@ function buildRuntimeView(doc:Document,visual:Visual,layout:ArchLayout,showLegen
   const parts=runtimeParts(n.parts);
   nodes[n.id]={
    id:n.id,label:n.label,detail:n.detail,role:n.role,provider:n.provider,status:n.status,
-   statusLabel:n.statusLabel,summary:n.summary,attributes:n.attributes,artifacts:n.artifacts,
+   statusLabel:n.statusLabel,evidenceState:n.evidenceState,summary:n.summary,attributes:n.attributes,artifacts:n.artifacts,
    ...(parts?{parts}:{}),drilldown:n.drilldown,zone:b.zone,group:n.group,...maturityFields(n,'node'),
     partLabels:Object.fromEntries((n.parts??[]).flatMap(p=>p.id?[[p.id,p.label]]:[]))
   };
@@ -169,16 +186,17 @@ function buildRuntimeView(doc:Document,visual:Visual,layout:ArchLayout,showLegen
  }else if(visual.steps?.length){
   flows.push({id:'walkthrough',title:'Walkthrough',goal:visual.takeaway??visual.question,steps:visual.steps});
  }
+ const filters=filterOptions(Object.values(nodes),edges,visual.evidenceStates);
  const staged=Object.values(nodes).some(n=>n.maturity||n.parts?.some(p=>p.maturity))||edges.some(e=>e.maturity);
  return {
   nameSize:layout.metrics.nameSize,id:visual.id,docId:doc.id,title:visual.title??visual.question,question:visual.question,takeaway:visual.takeaway,
   hasPlanned:layout.hasPlanned||edges.some(e=>e.planned),hasForbidden:layout.hasForbidden,
-  nodes,edges,
+  nodes,edges,filters,filterTitle:filterTitle(filters),
   zones:(visual.groups??[]).map(g=>({id:g.id,label:g.label,parent:g.parent,detail:g.detail,status:g.status,statusLabel:g.statusLabel,summary:g.summary,attributes:g.attributes,artifacts:g.artifacts})),
   invariants:visual.invariants??[],flows,omissions:visual.omissions??[],
   pptx:architecturePptxPayload(layout,{
    title:visual.title??visual.question,takeaway:visual.takeaway??'',showLegend,
-   omissions:[...(visual.omissions??[]),...(staged?['Maturity stages are not drawn in this PowerPoint.']:[])],
+   omissions:[...(visual.omissions??[]),...(staged?['Maturity stages are not drawn in this PowerPoint.']:[]),...(filters.some(option=>option.kind==='evidence'&&option.count>0)?['Evidence states are not drawn in this PowerPoint.']:[])],
    summaries:(visual.nodes??[]).flatMap(n=>n.summary?[{id:n.id,label:n.label,summary:n.summary}]:[])
   })
  };
@@ -314,8 +332,9 @@ body.arch-inline .arch-shell{padding:4px 0;gap:8px}
 .arch-maturity > summary{list-style:none;cursor:pointer;user-select:none;background:var(--arch-card);border:1px solid var(--arch-border);color:var(--arch-muted);border-radius:6px;padding:3px 9px;font-size:12px}
 .arch-maturity > summary::-webkit-details-marker{display:none}
 .arch-maturity[open] > summary{color:var(--arch-fg);border-color:var(--arch-primary)}
-.arch-maturity-panel{position:absolute;z-index:6;top:calc(100% + 4px);right:0;min-width:210px;display:flex;flex-direction:column;gap:6px;background:var(--arch-card);border:1px solid var(--arch-border);border-radius:8px;padding:8px 10px;box-shadow:0 8px 24px rgba(15,20,25,.12)}
-.arch-maturity-panel .arch-check{width:100%}
+.arch-maturity-panel{position:absolute;z-index:6;top:calc(100% + 4px);right:0;min-width:210px;width:max-content;max-width:min(320px,calc(100vw - 32px));max-height:60vh;overflow:auto;display:flex;flex-direction:column;gap:6px;background:var(--arch-card);border:1px solid var(--arch-border);border-radius:8px;padding:8px 10px;box-shadow:0 8px 24px rgba(15,20,25,.12)}
+@media (max-width:700px){.arch-maturity-panel{left:0;right:auto}}
+.arch-maturity-panel .arch-check{width:100%;overflow-wrap:anywhere}
 .arch-count{margin-left:auto;font-variant-numeric:tabular-nums}
 .arch-link{color:var(--arch-primary);text-decoration:none}
 .arch-link:hover{text-decoration:underline}
@@ -446,6 +465,7 @@ const RUNTIME_SCRIPT=`(function(){
   const internalsToggle=document.getElementById('arch-toggle-internals');
   const compactToggle=document.getElementById('arch-toggle-compact-canvas');
   const enabled={};
+  const hiddenEvidence=new Map(VIEWS.map(view=>[view,new Set()]));
   for(const stage of MATURITY)enabled[stage.id]=true;
   const clearBtn=document.getElementById('arch-clear');
   const inspectorEl=document.getElementById('arch-inspector');
@@ -499,6 +519,8 @@ const RUNTIME_SCRIPT=`(function(){
     params.set('planned',enabled.planned===false?'0':'1');
     const hide=MATURITY.filter(stage=>stage.id!=='planned'&&enabled[stage.id]===false).map(stage=>stage.id);
     if(hide.length)params.set('hide',hide.join(','));else params.delete('hide');
+    const evidence=[...hiddenEvidence.get(view)];
+    if(evidence.length)params.set('hide-evidence',evidence.join(','));else params.delete('hide-evidence');
     if(compactToggle&&compactToggle.checked)params.set('details','0');else params.delete('details');
     if(themeMode==='light'||themeMode==='dark')params.set('theme',themeMode);else params.delete('theme');
     const search=params.toString();
@@ -596,7 +618,7 @@ const RUNTIME_SCRIPT=`(function(){
   }
 
   function stageOn(stage){return !stage||enabled[stage]!==false;}
-  function nodeHidden(view,id){const n=view.nodes[id];return Boolean(n&&!stageOn(n.maturity));}
+  function nodeHidden(view,id){const n=view.nodes[id];return Boolean(n&&(!stageOn(n.maturity)||hiddenEvidence.get(view).has(n.evidenceState)));}
   function partHidden(view,id,partId){const part=partId&&view.nodes[id]&&(view.nodes[id].parts||[]).find(p=>p.id===partId);return Boolean(part&&!stageOn(part.maturity));}
   function edgeHidden(view,e){return !stageOn(e.maturity)||nodeHidden(view,e.from)||nodeHidden(view,e.to)||partHidden(view,e.from,e.fromPart)||partHidden(view,e.to,e.toPart);}
   function linkChips(links){
@@ -1212,15 +1234,21 @@ const RUNTIME_SCRIPT=`(function(){
     const panel=document.getElementById('arch-maturity-panel');
     const view=currentView();
     if(!root||!panel||!view)return;
-    const counts={};
-    const add=stage=>{if(stage)counts[stage]=(counts[stage]||0)+1;};
-    for(const node of Object.values(view.nodes)){add(node.maturity);for(const part of node.parts||[])add(part.maturity);}
-    for(const edge of view.edges)add(edge.maturity);
-    const present=MATURITY.filter(stage=>counts[stage.id]);
-    root.hidden=present.length===0;
-    panel.innerHTML=present.map(stage=>'<label class="arch-check"><input type="checkbox" data-maturity-stage="'+stage.id+'"'+(enabled[stage.id]!==false?' checked':'')+' /> '+esc(stage.label)+' <span class="arch-count">'+counts[stage.id]+'</span></label>').join('');
-    panel.querySelectorAll('[data-maturity-stage]').forEach(input=>{
-      input.addEventListener('change',()=>{enabled[input.getAttribute('data-maturity-stage')]=input.checked;applyHighlight();syncQuery();});
+    root.hidden=view.filters.length===0;
+    root.querySelector("summary").textContent=view.filterTitle;
+    const hidden=hiddenEvidence.get(view);
+    panel.innerHTML=view.filters.map(option=>{
+      const on=option.kind==="maturity"?stageOn(option.id):!hidden.has(option.id);
+      return '<label class="arch-check"><input type="checkbox" data-'+option.kind+'-stage="'+esc(option.id)+'"'+(on?' checked':'')+' /> '+esc(option.label)+' <span class="arch-count">'+option.count+'</span></label>';
+    }).join("");
+    panel.querySelectorAll("input").forEach(input=>{
+      input.addEventListener("change",()=>{
+        const {maturityStage,evidenceStage}=input.dataset;
+        if(maturityStage)enabled[maturityStage]=input.checked;
+        else if(input.checked)hidden.delete(evidenceStage);
+        else hidden.add(evidenceStage);
+        applyHighlight();syncQuery();
+      });
     });
   }
 
@@ -1263,6 +1291,8 @@ const RUNTIME_SCRIPT=`(function(){
     if(found>=0)initialIndex=found;
   }
   const initialView=VIEWS[initialIndex];
+  const evidenceParam=params.get('hide-evidence')?.split(',')??[];
+  for(const option of initialView.filters)if(option.kind==='evidence'&&evidenceParam.includes(option.id))hiddenEvidence.get(initialView).add(option.id);
   if(initialView&&flowParam&&initialView.flows.some(function(f){return f.id===flowParam;})){
     activeFlowId=flowParam;
     const flow=initialView.flows.find(function(f){return f.id===flowParam;});
