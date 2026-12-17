@@ -46,7 +46,7 @@ describe('visual interchange catalogue data', () => {
     expect(schemaDefinition.$defs.attribute).toBeDefined();
     expect(schemaDefinition.$defs.part).toBeDefined();
     expect(schemaDefinition.$defs.invariant).toBeDefined();
-    expect(schemaDefinition.$defs.concern.properties.kind.enum).toEqual(['risk','question']);
+    expect(schemaDefinition.$defs.feedbackItem.properties.kind.enum).toEqual(['risk','question']);
     expect(schemaDefinition.$defs.flow).toBeDefined();
     expect(schemaDefinition.$defs.multiplicity).toBeDefined();
     expect(schemaDefinition.$defs.layout).toBeDefined();

@@ -864,7 +864,7 @@ browser. It is not a `compilePresentation` backend: it returns the SVG, its size
 the computed layout (boxes with optional internal `parts`, zones, routed wires,
 implicit foundation edges, and label pills), an element map for every
 group, node and edge, and the omissions it makes (walkthrough steps, named flows,
-invariants, implicit edges, annotations, the text of concerns, declared shapes other than a rounded rectangle).
+invariants, implicit edges, annotations, the text of feedback, declared shapes other than a rounded rectangle).
 It refuses other documents with `PRESENTATION_ARCHITECTURE_SCOPE` and a width outside
 640 to 4000 (`PRESENTATION_ARCHITECTURE_WIDTH`); an invalid document returns its
 validation diagnostics. The default canvas is 1500 units wide (920 when `compact: true`)
@@ -896,12 +896,12 @@ Layout rules (normative for this renderer):
    render as red dashed non-links; `decided`/`placeholder`/`unknown` edge statuses
    render as dashed planned links.
 5. A label pill sits on its own line in a gap (or between side-to-side boxes),
-   clear of boxes, other pills, other lines and zone headers. A concern (1.7.0) puts a
+   clear of boxes, other pills, other lines and zone headers. A feedback item (1.7.0) puts a
    mark on each component and line in its scope: a triangle with `!` for a `risk`, a
    circle with `?` for a `question`, in the ink colour, so shape and sign carry the kind.
-   Concerns of one kind on one element share a mark. It sits on the lower edge of a
-   component or beside the pill of a line, the layout lists it in `concernMarks`, and the
-   legend names each kind drawn. A document without concerns draws as before. A zone header slides
+   Feedback of one kind on one element shares a mark. It sits on the lower edge of a
+   component or beside the pill of a line, the layout lists it in `feedbackMarks`, and the
+   legend names each kind drawn. A document without feedback draws as before. A zone header slides
    right until clear of every line, then wraps to two lines; when neither fits it is
    drawn with a white halo and the layout lists a warning.
 6. Box names are 20 units, details 16.5, labels and headers at least 15.5 on the
@@ -936,7 +936,7 @@ The standalone page first shows the whole width of the drawing with no sideways
 scrolling, at every window width. Zoom out, Zoom in, and Fit buttons stay in view above
 the drawing; a pinch, or Ctrl or Cmd with the wheel, zooms around the fingers or the
 pointer. The buttons keep the selected part or line, or what a
-selected invariant, concern, or active step names, in view, clear of the docked inspector, and
+selected invariant, feedback item, or active step names, in view, clear of the docked inspector, and
 zoom around the middle of the visible drawing when nothing is selected or the reader has
 scrolled away from the selection. While the inspector is docked the card keeps
 its height and the drawing scrolls inside it, so the page and the buttons stay in place
@@ -971,10 +971,10 @@ and Next buttons, and the drawing scrolls to the parts in focus. An inline page 
 `flow` and `step` shows the same in its detail strip. An active step keeps its
 highlight while a pointer passes over components; a click selects one, and closing it
 returns to the step.
-Concerns (1.7.0) are listed in the details: all of them in the overview (the detail strip
-in inline mode), and those about the selected component or line with it. Picking one
+Feedback (1.7.0) is listed in the details: all of it in the overview (the detail strip
+in inline mode), and the feedback about the selected component or line with it. Picking one
 shows its `detail` and `scope`, highlights the scope, and scrolls to it. The PowerPoint
-download draws the same marks and legend entries and puts the text of every concern in
+download draws the same marks and legend entries and puts the text of every feedback item in
 its speaker notes.
 In both modes a click, tap, or Enter on a line selects it, and the details show its
 label, ends, `summary`, `why`, `statusLabel`, `attributes[]`, `artifacts[]`, and links.

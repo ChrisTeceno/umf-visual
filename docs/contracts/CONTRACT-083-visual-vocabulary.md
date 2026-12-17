@@ -451,9 +451,9 @@ this unanchored shared text concept. Unknown annotation content follows the
 existing retain/report-incomplete/edit-refusal rules; frozen earlier versions
 retain their own interpretation.
 
-### Visual 1.7.0 concerns
+### Visual 1.7.0 feedback
 
-Root `concerns[]` records risks and open questions about a visual of any kind.
+Root `feedback[]` records risks and open questions about a visual of any kind.
 
 | Field | Required | Meaning |
 |---|---|---|
@@ -464,9 +464,9 @@ Root `concerns[]` records risks and open questions about a visual of any kind.
 | `scope` | no | Ids of the boxes (`node`, sequence participant) and lines (`edge`, entity reference, state transition, sequence message) it is about |
 
 A scope entry that does not exist, or names anything else, is `VISUAL_REFERENCE`. A
-concern without a scope is about the whole visual. Concerns do not change what the graph
+feedback item without a scope is about the whole visual. Feedback does not change what the graph
 declares. `flow/architecture` draws them (CONTRACT-089); every other presentation lists
-`/concerns` in its omissions. Under 1.6.0 and earlier the field is retained as unknown
+`/feedback` in its omissions. Under 1.6.0 and earlier the field is retained as unknown
 content.
 
 ## Non-Normative Notes

@@ -1121,8 +1121,8 @@ describe('architecture SVG',()=>{
     }
    }finally{await browser.close();}
   },120_000);
-  it('shows what a picked concern is about clear of the docked panel, and keeps it there while the buttons zoom',async()=>{
-   const ids=['b00','b011','b25','down00','side01'],visual:Visual={...library(1,12),concerns:ids.map(id=>({id:'ask-'+id,kind:'question',text:'Is '+id+' still needed?',scope:[id]}))};
+  it('shows what a picked feedback item is about clear of the docked panel, and keeps it there while the buttons zoom',async()=>{
+   const ids=['b00','b011','b25','down00','side01'],visual:Visual={...library(1,12),feedback:ids.map(id=>({id:'ask-'+id,kind:'question',text:'Is '+id+' still needed?',scope:[id]}))};
    const page=renderArchitectureHtml(createVisualDocument(visual,'test:library-asks','1.7.0'),{mode:'standalone'});expect(page.ok).toBe(true);if(!page.ok)throw new Error();
    const browser=await chromium.launch({headless:true});
    try{
@@ -1131,7 +1131,7 @@ describe('architecture SVG',()=>{
      for(const id of ids){
       const about=id.startsWith('b')?box(id):label(id);
       await tab.keyboard.press('Escape');await tab.evaluate(()=>scrollTo(0,0));
-      await tab.locator('#arch-inspector [data-concern-pick="ask-'+id+'"]').dispatchEvent('click');
+      await tab.locator('#arch-inspector [data-feedback-pick="ask-'+id+'"]').dispatchEvent('click');
       for(let i=0;i<=3;i++){
        if(i)await tab.locator('[data-zoom="in"]').click({force:true});
        expect([width,height,id,i,(await look(tab,about)).seen].join(' ')).toBe([width,height,id,i,true].join(' '));
@@ -1365,58 +1365,58 @@ describe('architecture PPTX download',()=>{
   expect(at,name).toBeGreaterThan(0);
   return xml.slice(Math.max(0,at-80),xml.indexOf('</p:sp>',at)+7);
  };
- describe('concerns',()=>{
+ describe('feedback',()=>{
   const base:Visual={id:'shop',kind:'flow',form:'architecture',question:'Where does an order go?',
    groups:[{id:'front',label:'Front',role:'zone',tier:1},{id:'back',label:'Back',role:'zone',tier:2}],
    nodes:[{id:'web',label:'Web shop',group:'front'},{id:'cart',label:'Cart',group:'front',maturity:'beta'},{id:'store',label:'Order store',group:'back'},{id:'audit',label:'Audit log',group:'back'}],
    edges:[{id:'save',from:'web',to:'store',label:'saves order'},{id:'bare',from:'cart',to:'audit'},{id:'log',from:'store',to:'audit',presentation:'implicit'}]};
-  const concerns:Visual['concerns']=[
+  const feedback:Visual['feedback']=[
    {id:'one-store',kind:'risk',text:'One <b>store</b>',detail:'No copy & no restore test.',scope:['store','save']},
    {id:'slow',kind:'risk',text:'Slow writes',scope:['store']},
    {id:'keep',kind:'question',text:'How long are orders kept?',scope:['store','bare']},
    {id:'owner',kind:'question',text:'Who owns this?'},
    {id:'trigger',kind:'risk',text:'Trigger is untested',scope:['log']}];
   const doc=(visual:Visual=base)=>createVisualDocument(visual,'test:shop','1.7.0');
-  const worried=()=>doc({...base,concerns});
-  it('marks boxes and lines by kind, clear of text and other lines, and only when there are concerns',()=>{
+  const worried=()=>doc({...base,feedback});
+  it('marks boxes and lines by kind, clear of text and other lines, and only when there is feedback',()=>{
    const {svg,layout,omissions}=draw(worried());wellFormed(svg);expectClean(layout);
-   expect(layout.concernMarks.map(m=>[m.on,m.target,m.kind,m.concerns.map(c=>c.id)])).toEqual([
+   expect(layout.feedbackMarks.map(m=>[m.on,m.target,m.kind,m.feedback.map(c=>c.id)])).toEqual([
     ['node','store','risk',['one-store','slow']],['node','store','question',['keep']],['edge','save','risk',['one-store']],['edge','bare','question',['keep']]]);
    const box=(x:number,y:number,w:number,h:number)=>({x0:x,y0:y,x1:x+w,y1:y+h}),meets=(a:ReturnType<typeof box>,b:ReturnType<typeof box>)=>a.x0<b.x1&&b.x0<a.x1&&a.y0<b.y1&&b.y0<a.y1;
-   const marks=layout.concernMarks.map(m=>({m,at:box(m.x-m.r+1,m.y-m.r+1,2*m.r-2,2*m.r-2)}));
+   const marks=layout.feedbackMarks.map(m=>({m,at:box(m.x-m.r+1,m.y-m.r+1,2*m.r-2,2*m.r-2)}));
    for(const {m,at} of marks){
     for(const other of marks)if(other.m!==m)expect(meets(at,other.at)).toBe(false);
     for(const r of layout.routes)if(r.label)expect(meets(at,box(r.label.x-r.label.w/2,r.label.y-r.label.h/2,r.label.w,r.label.h))).toBe(false);
     for(const b of layout.boxes)if(b.id!==m.target)expect(meets(at,box(b.x,b.y,b.w,b.h))).toBe(false);
    }
    // shape and sign differ, not only colour
-   const mark=(kind:string)=>svg.match(new RegExp('<g class="uxb-concern" data-kind="'+kind+'".*?</g>'))![0];
+   const mark=(kind:string)=>svg.match(new RegExp('<g class="uxb-feedback" data-kind="'+kind+'".*?</g>'))![0];
    expect(mark('risk')).toMatch(/<polygon[^>]*>.*>!<\/text>/);expect(mark('question')).toMatch(/<circle[^>]*>.*>\?<\/text>/);
    expect(svg).toContain('<title>Risk: One &lt;b&gt;store&lt;/b&gt;\nRisk: Slow writes</title>');
-   expect(layout.legend.items.filter(i=>i.kind==='concern').map(i=>i.label)).toEqual(['Risk','Open question']);
-   const at=(i:number)=>omissions.filter(o=>o.sourcePath.startsWith('/extensions/umf.visual/concerns/'+i)).map(o=>o.sourcePath.split('/concerns/')[1]);
+   expect(layout.legend.items.filter(i=>i.kind==='feedback').map(i=>i.label)).toEqual(['Risk','Open question']);
+   const at=(i:number)=>omissions.filter(o=>o.sourcePath.startsWith('/extensions/umf.visual/feedback/'+i)).map(o=>o.sourcePath.split('/feedback/')[1]);
    expect([0,1,2,3,4].map(at)).toEqual([['0/text'],['1/text'],['2/text'],['3'],['4']]);
    const plain=draw(doc());
-   expect(plain.layout.concernMarks).toEqual([]);expect(plain.svg).not.toContain('uxb-concern');
+   expect(plain.layout.feedbackMarks).toEqual([]);expect(plain.svg).not.toContain('uxb-feedback');
    expect(plain.svg).toBe(draw(createVisualDocument(base,'test:shop','1.6.0')).svg);
    expect(layout.boxes.map(b=>[b.x,b.y])).toEqual(plain.layout.boxes.map(b=>[b.x,b.y]));
   });
-  it('lists concerns, highlights the scope of the one picked, and shows them with a box or line in both page modes',async()=>{
+  it('lists feedback, highlights the scope of the one picked, and shows it with a box or line in both page modes',async()=>{
    const browser=await chromium.launch({headless:true});
    try{
     for(const [mode,panel] of [['standalone','#arch-inspector'],['inline','#arch-detail-text']] as const){
      const page=renderArchitectureHtml(worried(),{mode});expect(page.ok).toBe(true);if(!page.ok)throw new Error();
-     expect(page.views[0]!.omissions.some(o=>o.sourcePath.includes('/concerns'))).toBe(false);
+     expect(page.views[0]!.omissions.some(o=>o.sourcePath.includes('/feedback'))).toBe(false);
      const tab=await browser.newPage({viewport:{width:900,height:700}});
      await tab.setContent(page.html,{waitUntil:'load'});
-     const details=tab.locator(panel),pick=(id:string)=>details.locator('[data-concern-pick="'+id+'"]');
+     const details=tab.locator(panel),pick=(id:string)=>details.locator('[data-feedback-pick="'+id+'"]');
      const lit=()=>tab.locator('.uxb-node:not(.is-dimmed)').evaluateAll(els=>els.map(el=>el.getAttribute('data-id')).sort());
-     expect(await details.locator('[data-concern-pick]').count()).toBe(5);
+     expect(await details.locator('[data-feedback-pick]').count()).toBe(5);
      await pick('one-store').click();
      for(const part of ['One <b>store</b>','No copy & no restore test.','Order store','saves order (Web shop → Order store)'])expect(await details.innerText()).toContain(part);
      expect(await lit()).toEqual(['store','web']);
      expect(await tab.locator('.uxb-edge.is-hit').evaluateAll(els=>els.map(el=>el.getAttribute('data-id')))).toEqual(['save']);
-     expect(await tab.evaluate(()=>document.activeElement!.getAttribute('data-concern-pick'))).toBe('one-store');
+     expect(await tab.evaluate(()=>document.activeElement!.getAttribute('data-feedback-pick'))).toBe('one-store');
      await tab.locator('.uxb-node[data-id="audit"]').hover();
      expect(await lit()).toEqual(['store','web']);
      if(mode==='standalone'){
@@ -1438,10 +1438,10 @@ describe('architecture PPTX download',()=>{
      await tab.keyboard.press('Escape');
      expect(await details.locator('[aria-pressed="true"]').count()).toBe(0);
      // a click on a mark opens the box or line it sits on
-     await tab.locator('.uxb-edge[data-id="save"] .uxb-concern').click();
-     expect(await details.locator('[data-concern-pick]').evaluateAll(els=>els.map(el=>el.getAttribute('data-concern-pick')))).toEqual(['one-store']);
-     await tab.locator('.uxb-node[data-id="store"] .uxb-concern').first().click();
-     expect(await details.locator('[data-concern-pick]').evaluateAll(els=>els.map(el=>el.getAttribute('data-concern-pick')))).toEqual(['one-store','slow','keep']);
+     await tab.locator('.uxb-edge[data-id="save"] .uxb-feedback').click();
+     expect(await details.locator('[data-feedback-pick]').evaluateAll(els=>els.map(el=>el.getAttribute('data-feedback-pick')))).toEqual(['one-store']);
+     await tab.locator('.uxb-node[data-id="store"] .uxb-feedback').first().click();
+     expect(await details.locator('[data-feedback-pick]').evaluateAll(els=>els.map(el=>el.getAttribute('data-feedback-pick')))).toEqual(['one-store','slow','keep']);
      expect(await tab.locator('.uxb-node[data-id="store"]').getAttribute('aria-label')).toBe('Order store, risk, open question');
      expect(await tab.locator('.uxb-edge[data-id="bare"]').getAttribute('aria-label')).toBe('Line: Cart → Audit log, open question');
      await tab.close();
@@ -1453,11 +1453,11 @@ describe('architecture PPTX download',()=>{
    const model:ArchitecturePptxModel={...embeddedViews(page.html)[0]!.pptx,theme:'light'};
    const slideOf=(bytes:Uint8Array)=>partText(inspectZip(bytes),'ppt/slides/slide1.xml');
    const slide=slideOf(buildArchitecturePptx(model)),notes=partText(inspectZip(buildArchitecturePptx(model)),'ppt/notesSlides/notesSlide1.xml');
-   expect([...slide.matchAll(/name="(concern:[^"]*)"/g)].map(m=>m[1])).toEqual(['risk:store','question:store','risk:save','question:bare'].flatMap(id=>['concern:'+id,'concern:'+id+':sign']));
-   expect(slide).toContain('prst="triangle"');expect(slide).toContain('name="legend:concern:risk:');
-   for(const text of ['Concerns','Risk: One &lt;b&gt;store&lt;/b&gt; No copy &amp; no restore test. (Order store; saves order: Web shop → Order store)','Open question: Who owns this?'])expect(notes).toContain('>'+text+'</a:t>');
+   expect([...slide.matchAll(/name="(feedback:[^"]*)"/g)].map(m=>m[1])).toEqual(['risk:store','question:store','risk:save','question:bare'].flatMap(id=>['feedback:'+id,'feedback:'+id+':sign']));
+   expect(slide).toContain('prst="triangle"');expect(slide).toContain('name="legend:feedback:risk:');
+   for(const text of ['Feedback','Risk: One &lt;b&gt;store&lt;/b&gt; No copy &amp; no restore test. (Order store; saves order: Web shop → Order store)','Open question: Who owns this?'])expect(notes).toContain('>'+text+'</a:t>');
    const plain=renderArchitectureHtml(doc(),{mode:'standalone'});expect(plain.ok).toBe(true);if(!plain.ok)throw new Error();
-   expect('concerns' in embeddedViews(plain.html)[0]!.pptx).toBe(false);
+   expect('feedback' in embeddedViews(plain.html)[0]!.pptx).toBe(false);
    const browser=await chromium.launch({headless:true});
    try{
     const tab=await browser.newPage({acceptDownloads:true});
@@ -1466,7 +1466,7 @@ describe('architecture PPTX download',()=>{
     await tab.locator('#arch-download > summary').click();
     const [deck]=await Promise.all([tab.waitForEvent('download'),tab.locator('#arch-download-pptx').click()]);
     const filtered=slideOf(new Uint8Array(readFileSync(await deck.path())));
-    expect(filtered).toContain('concern:risk:store');expect(filtered).not.toContain('concern:question:bare');
+    expect(filtered).toContain('feedback:risk:store');expect(filtered).not.toContain('feedback:question:bare');
    }finally{await browser.close();}
   },30_000);
  });
