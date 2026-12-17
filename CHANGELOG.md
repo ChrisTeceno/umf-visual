@@ -2,7 +2,8 @@
 
 Releases are tagged `vX.Y.Z` and published as a GitHub Release (tarball + `SHA256SUMS`). The package is not on npm yet.
 
-## Unreleased
+## 0.11.0-page-preview.1
+- Unofficial preview of [#40](https://github.com/DocumentDrivenDX/umf-visual/pull/40) on 0.11.0, not a DocumentDrivenDX release. It keeps `@umf/core` 0.5.7 and `umf.visual` 1.6.0.
 - Added `checkSourcePaths(document, {repository, revision})` in a new Node-only entry, `@documentdrivendx/umf-visual/source-paths`: an opt-in, advisory list of the `artifacts[]` paths that do not exist at a git revision. Text that does not read as a repository path is reported as not checked. The browser bundles are unchanged.
 - The architecture layout warns when a zone's `layout.order` was not followed and points to `order: preserve`. The drawing is unchanged.
 - While a walkthrough step is active, the architecture page shows its title and caption with Previous and Next buttons in the inspector (the detail strip in inline mode) and scrolls the drawing to the parts in focus. A passing pointer no longer replaces the step's highlight. The flow switcher is now above the drawing. Share links are unchanged.
