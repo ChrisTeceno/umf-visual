@@ -5,7 +5,7 @@ sequences, state machines, timelines, metrics, entities), then compile it to nat
 source, or export/import it through bounded native interchange profiles. Seven kinds and 23 forms.
 Flow: `semantic producer -> umf.visual -> native targets`.
 
-The package is `@documentdrivendx/umf-visual` 0.11.0-page-preview.1 (see [CHANGELOG](CHANGELOG.md)), an unofficial
+The package is `@documentdrivendx/umf-visual` 0.11.0-page-preview.2 (see [CHANGELOG](CHANGELOG.md)), an unofficial
 preview of [#40](https://github.com/DocumentDrivenDX/umf-visual/pull/40) on 0.11.0, not a DocumentDrivenDX release. It is distributed as a
 [GitHub release tarball](https://github.com/DocumentDrivenDX/umf-visual/releases); it is not on npm yet.
 Browse the [microsite](https://documentdrivendx.github.io/umf-visual/): a catalog of examples with their `umf.visual`
@@ -28,7 +28,7 @@ retained native source is kept alongside the document. Core comes from the UMF S
 ## Install
 
 ```sh
-npm install ./documentdrivendx-umf-visual-0.11.0-page-preview.1.tgz \
+npm install ./documentdrivendx-umf-visual-0.11.0-page-preview.2.tgz \
   https://github.com/DocumentDrivenDX/umf/releases/download/umf-v0.5.7/umf-sdk.tgz
 ```
 
