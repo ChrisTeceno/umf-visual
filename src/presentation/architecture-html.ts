@@ -1028,9 +1028,9 @@ const RUNTIME_SCRIPT=`(function(){
         }
         inspectorEl.innerHTML=html;
       }
-      if(inspectorEl.querySelector('.arch-insp-title')?.textContent!==shown)inspectorEl.scrollTop=0;
-      // shorter details under a pointer must not shorten the page and move the drawing
+      // shorter details under a pointer must not shorten the page and move the drawing; the scroll reset below lays the page out, so this comes first
       if(canvasCard)inspectorEl.style.minHeight=n&&!inspectorEl.classList.contains('is-open')?tall+'px':'';
+      if(inspectorEl.querySelector('.arch-insp-title')?.textContent!==shown)inspectorEl.scrollTop=0;
       sizePanel();
       if(cardHeight&&!inspectorEl.classList.contains('is-open'))sizeCard(0);
       inspectorEl.querySelectorAll('[data-close-details]').forEach(btn=>btn.addEventListener('click',()=>{

@@ -1121,6 +1121,29 @@ describe('architecture SVG',()=>{
     }
    }finally{await browser.close();}
   },120_000);
+  it('does not shorten the page while the details change under a pointer',async()=>{
+   const browser=await chromium.launch({headless:true});
+   try{
+    const tab=await (await browser.newContext({viewport:{width:1024,height:768}})).newPage();
+    // a browser that lays the page out when the details panel is scrolled to the top scrolls the page if the panel is shorter just then
+    await tab.setContent(html(),{waitUntil:'load'});
+    await tab.evaluate(()=>{
+     const own=Object.getOwnPropertyDescriptor(Element.prototype,'scrollTop')!;
+     (window as unknown as {heights:number[]}).heights=[];
+     Object.defineProperty(Element.prototype,'scrollTop',{...own,set(value:number){(window as unknown as {heights:number[]}).heights.push(document.documentElement.scrollHeight);own.set!.call(this,value);}});
+    });
+    const whole=await tab.evaluate(()=>document.documentElement.scrollHeight);
+    for(const id of ['b10','b11','b20']){
+     const at=await tab.locator(box(id)).boundingBox();
+     await tab.mouse.move(at!.x+at!.width/2,at!.y+at!.height/2);
+     await tab.mouse.move(2,2);
+    }
+    const heights=await tab.evaluate(()=>(window as unknown as {heights:number[]}).heights);
+    expect(heights.length).toBeGreaterThan(0);
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(whole);
+    await tab.context().close();
+   }finally{await browser.close();}
+  },45_000);
   it('leaves the page where it is when the selected part can be seen already',async()=>{
    const browser=await chromium.launch({headless:true});
    try{
