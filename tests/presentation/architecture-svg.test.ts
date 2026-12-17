@@ -2,7 +2,7 @@
 import {describe,expect,it} from 'bun:test';
 import {readFileSync} from 'node:fs';
 import {SaxesParser} from 'saxes';
-import {chromium} from 'playwright';
+import {chromium,type Page} from 'playwright';
 import {architectureLinkTarget,resolveArchitectureMaturity} from '../../src/presentation/architecture-maturity';
 import type {Document} from '@umf/core';
 import {createVisualDocument,inspectVisual,getVisual,visualForms,type Visual} from '../../src/extensions/visual';
@@ -724,6 +724,106 @@ describe('architecture SVG',()=>{
    }
   }finally{await browser.close();}
  },45_000);
+ it('opens with the whole drawing in view and zooms by button, wheel, and pinch',async()=>{
+  const page=renderArchitectureHtml([portal(),aiqInt()],{mode:'standalone'});
+  expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+  const browser=await chromium.launch({headless:true});
+  try{
+   const open=async(width:number,height:number,touch=false)=>{
+    const context=await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch,acceptDownloads:true}),tab=await context.newPage();
+    await tab.route('https://arch.test/**',route=>route.fulfill({contentType:'text/html',body:page.html}));
+    await tab.goto('https://arch.test/page.html');return tab;
+   };
+   const look=(tab:Page)=>tab.evaluate(()=>{
+    const card=document.querySelector('.arch-canvas-card')!,svg=document.querySelector('.arch-view.is-active svg') as SVGSVGElement,width=svg.getBoundingClientRect().width;
+    return {level:document.querySelector('.arch-zoom-level')!.textContent,width,name:Number.parseFloat(getComputedStyle(svg.querySelector('.uxb-node text')!).fontSize)*width/svg.viewBox.baseVal.width,
+     room:card.clientWidth-20,cardScrolls:card.scrollWidth>card.clientWidth,pageScrolls:document.documentElement.scrollWidth>innerWidth,left:card.scrollLeft,top:card.scrollTop,pageTop:scrollY};
+   });
+   const middle=async(tab:Page,id:string)=>{const b=(await tab.locator('.arch-view.is-active .uxb-node[data-id="'+id+'"]').boundingBox())!;return {x:b.x+b.width/2,y:b.y+b.height/2};};
+   const near=(a:{x:number;y:number},b:{x:number;y:number})=>expect(Math.hypot(a.x-b.x,a.y-b.y)).toBeLessThan(6);
+   for(const [width,height] of [[1440,900],[1024,768],[390,844]] as const){
+    const tab=await open(width,height,width===390),press=(kind:string)=>tab.locator('[data-zoom="'+kind+'"]').click({force:true});
+    const whole=await look(tab),query=tab.url();
+    expect(whole.level).toBe('100%');expect(Math.abs(whole.width-whole.room)).toBeLessThan(1);expect([whole.cardScrolls,whole.pageScrolls]).toEqual([false,false]);
+    await press('out');
+    expect((await look(tab)).width).toBe(whole.width);
+    await press('in');
+    const closer=await look(tab);
+    expect(closer.width).toBeCloseTo(whole.width*1.5,0);expect([closer.cardScrolls,closer.pageScrolls]).toEqual([true,false]);
+    expect(closer.pageTop).toBe(whole.pageTop);
+    for(let i=0;i<8;i++)await press('in');
+    expect((await look(tab)).name).toBeCloseTo(28,0);
+    expect(await tab.locator('[data-zoom="in"]').getAttribute('aria-disabled')).toBe('true');
+    // the zoom stays when something is selected, and the selected box is in view above a docked inspector
+    for(const id of ['users','adls']){
+     await tab.locator('.arch-view.is-active .uxb-node[data-id="'+id+'"]').dispatchEvent('click');
+     const seen=await tab.evaluate(id=>{
+      const box=document.querySelector('.arch-view.is-active .uxb-node[data-id="'+id+'"]')!.getBoundingClientRect(),card=document.querySelector('.arch-canvas-card')!.getBoundingClientRect(),panel=document.getElementById('arch-inspector')!.getBoundingClientRect();
+      return {x:Math.min(box.right,card.right)-Math.max(box.left,card.left),y:Math.min(box.bottom,card.bottom,innerHeight,panel.left>=card.right?innerHeight:panel.top)-Math.max(box.top,card.top,0)};
+     },id);
+     expect(seen.x).toBeGreaterThan(60);expect(seen.y).toBeGreaterThan(40);
+     expect((await look(tab)).name).toBeCloseTo(28,0);
+    }
+    await press('fit');
+    expect(await look(tab)).toMatchObject({level:'100%',width:whole.width,cardScrolls:false,left:0,top:0});
+    // the buttons keep the selected box in view, wherever it is in the drawing, on the way in and out
+    const visible=(id:string)=>tab.evaluate(id=>{
+     const box=document.querySelector('.arch-view.is-active .uxb-node[data-id="'+id+'"]')!.getBoundingClientRect(),card=document.querySelector('.arch-canvas-card')!.getBoundingClientRect(),panel=document.getElementById('arch-inspector')!.getBoundingClientRect(),bar=document.getElementById('arch-zoom')!.getBoundingClientRect();
+     const floor=panel.left>=card.right?innerHeight:Math.min(innerHeight,panel.top),room={w:card.width-24,h:floor-Math.max(card.top,0)-24};
+     const seen={x:Math.min(box.right,card.right)-Math.max(box.left,card.left),y:Math.min(box.bottom,card.bottom,floor)-Math.max(box.top,card.top,0)};
+     return {wide:seen.x>=Math.min(box.width,room.w)-1,high:seen.y>=Math.min(box.height,room.h)-1,clear:box.width>room.w||box.height>room.h||box.right<=bar.left||box.top>=bar.bottom};
+    },id);
+    for(const id of ['users','cdn','cms','partner','adls','tele']){
+     await tab.locator('.arch-view.is-active .uxb-node[data-id="'+id+'"]').dispatchEvent('click');
+     const bar=()=>tab.locator('#arch-zoom').evaluate(el=>Math.round(el.getBoundingClientRect().top)),place=await bar();
+     for(const [at,kind] of ['in','in','in','in','in','out','out','fit'].entries()){
+      await press(kind);
+      expect({id,kind,...await visible(id)}).toEqual({id,kind,wide:true,high:true,clear:true});
+      // the button stays under the finger
+      if(at<3)expect(await bar()).toBe(place);
+     }
+    }
+    // a reader who scrolled away zooms what is on screen
+    for(let i=0;i<4;i++)await press('in');
+    await tab.evaluate(()=>{const card=document.querySelector('.arch-canvas-card')!;card.scrollLeft=0;card.scrollTop=0;});
+    await press('in');
+    expect((await visible('tele')).wide&&(await visible('tele')).high).toBe(false);
+    await tab.keyboard.press('Escape');await press('fit');await tab.evaluate(()=>scrollTo(0,0));
+    expect(tab.url()).toBe(query);
+    await press('in');
+    await tab.locator('[data-view-tab="1"]').click();
+    expect((await look(tab)).level).toBe('100%');
+    await press('in');
+    await tab.setViewportSize({width,height:height-60});
+    expect((await look(tab)).level).toBe('150%');
+    await tab.setViewportSize({width:height,height:width});
+    await tab.waitForFunction(()=>document.querySelector('.arch-zoom-level')!.textContent==='100%');
+    await tab.context().close();
+   }
+   const desk=await open(1440,900),at=await middle(desk,'cms');
+   const save=async()=>{await desk.locator('#arch-download > summary').click();const [file]=await Promise.all([desk.waitForEvent('download'),desk.locator('#arch-download-svg').click()]);return readFileSync(await file.path(),'utf8');};
+   const plain=await save();
+   await desk.mouse.move(at.x,at.y);
+   await desk.mouse.wheel(0,1);
+   expect((await look(desk)).level).toBe('100%');
+   await desk.keyboard.down('Control');await desk.mouse.wheel(0,-100);await desk.keyboard.up('Control');
+   await desk.waitForFunction(()=>document.querySelector('.arch-zoom-level')!.textContent!=='100%');
+   near(await middle(desk,'cms'),at);
+   const zoomed=await look(desk);
+   await desk.mouse.wheel(40,0);
+   await desk.waitForFunction(left=>document.querySelector('.arch-canvas-card')!.scrollLeft>left,zoomed.left);
+   expect((await look(desk)).level).toBe(zoomed.level);
+   expect(await desk.evaluate(()=>['.arch-canvas-card','.arch-header'].map(where=>{const ev=new WheelEvent('wheel',{ctrlKey:true,deltaY:-10,bubbles:true,cancelable:true});document.querySelector(where)!.dispatchEvent(ev);return ev.defaultPrevented;}))).toEqual([true,false]);
+   await desk.mouse.move(2,2);
+   expect(await save()).toBe(plain);
+   const phone=await open(390,844,true),from=await middle(phone,'cms'),cdp=await phone.context().newCDPSession(phone);
+   const touch=(type:'touchStart'|'touchMove'|'touchEnd',gap?:number)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:gap?[{x:from.x-gap,y:from.y,id:1},{x:from.x+gap,y:from.y,id:2}]:[]});
+   await touch('touchStart',15);for(const gap of [20,30,45])await touch('touchMove',gap);await touch('touchEnd');
+   expect((await look(phone)).level).toBe('300%');
+   near(await middle(phone,'cms'),from);
+   expect(await phone.evaluate(()=>visualViewport!.scale)).toBe(1);
+  }finally{await browser.close();}
+ },60_000);
  it('filters maturity stages, opens source links, and compacts the canvas',async()=>{
   const ready=createVisualDocument({
    id:'maturity-links',kind:'flow',form:'architecture',title:'Maturity filter',question:'Which components are ready?',audience:'security',

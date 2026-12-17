@@ -3,6 +3,7 @@
 Releases are tagged `vX.Y.Z` and published as a GitHub Release (tarball + `SHA256SUMS`). The package is not on npm yet.
 
 ## Unreleased
+- The standalone architecture page opens with the whole width of the drawing in view at every window size, a phone included, and can be zoomed: buttons for out, in, and fit, a pinch, or Ctrl or Cmd with the wheel. The buttons keep the selected part in view. A zoomed drawing scrolls inside its card. Share links and downloads do not carry the zoom, and the browser's own page zoom still works outside the drawing. The inline widget is unchanged.
 - The standalone architecture page has no 1360 px cap: the drawing takes all the width the window leaves it. In a window of 1200 px or more the inspector is a column beside the drawing that stays in view while the page scrolls and scrolls inside itself. In a narrower window it is below the drawing and docks to the bottom of the window while something is selected. In both places selecting something leaves the drawing's size and position alone.
 - The inspector of an interactive architecture page wraps a long source path or attribute value instead of letting it run past the panel edge.
 

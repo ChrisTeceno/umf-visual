@@ -898,7 +898,22 @@ narrower window the inspector is below the drawing, and while something is selec
 docks to the bottom edge of the window, at most 40% of its height. In both places
 selecting something changes neither the size of the drawing nor its place on the page,
 and the page scrolls to the selected part when it would be out of view or under the
-docked inspector. Its Close button, Escape, or Reset clears the selection. A node whose `drilldown` opens another
+docked inspector. Its Close button, Escape, or Reset clears the selection.
+The standalone page first shows the whole width of the drawing with no sideways
+scrolling, at every window width. Zoom out, Zoom in, and Fit buttons stay in view above
+the drawing; a pinch, or Ctrl or Cmd with the wheel, zooms around the fingers or the
+pointer. The buttons keep the selected part in view, clear of the docked inspector, and
+zoom around the middle of the visible drawing when nothing is selected or the reader has
+scrolled away from the selection. While the inspector is docked the card keeps
+its height and the drawing scrolls inside it, so the page and the buttons stay in place
+unless the selected part is too large for the space above the inspector. The smallest zoom is the
+whole width, and the largest shows a box name at 28 px, or twice the whole width if that
+is larger. A zoomed drawing scrolls inside its card in both directions with a plain wheel
+or one finger, and selecting something scrolls it into view at the same zoom. Opening
+another view or changing the window's width, as turning a phone does, returns to the
+whole width. Zoom is not part of the query string or of any download, and the browser's
+own zoom is untouched outside the drawing. The inline widget has no zoom.
+A node whose `drilldown` opens another
 bundled view carries a corner mark (↗). The page reads and writes `view`, `flow`,
 `step`, `internals` (`0` or `1`), `planned` (`0` or `1`, the `planned` maturity
 stage), `hide` (comma-separated other maturity stages), `details` (`0` for compact canvas), and `theme` (`light` or

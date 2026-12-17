@@ -58,6 +58,8 @@ interface RuntimeFlow {
 }
 interface RuntimeInvariant {id:string;label:string;value?:string;detail?:string;scope?:string[]}
 interface RuntimeView {
+ /** Size of a box name in the drawing's own units; the zoom limit comes from it. */
+ nameSize:number;
  id:string;docId:string;title:string;question:string;takeaway?:string;
  hasPlanned:boolean;hasForbidden:boolean;
  nodes:Record<string,RuntimeNode>;edges:RuntimeEdge[];invariants:RuntimeInvariant[];flows:RuntimeFlow[];
@@ -67,6 +69,8 @@ interface RuntimeView {
 
 /** Window width from which the standalone inspector is a column beside the drawing; below it the inspector is under the drawing. */
 const SIDE_PANEL_PX=1200;
+/** Size a box name reaches at the closest zoom of the standalone page, in pixels on screen. */
+const MAX_NAME_PX=28;
 const MATURITY_CATALOG=ARCHITECTURE_MATURITY.map(id=>({id,label:MATURITY_MENU_LABEL[id]}));
 function runtimeLinks(links:VisualNode['links']|VisualEdge['links']):RuntimeLink[]|undefined {
  if(!links?.length)return;
@@ -151,7 +155,7 @@ function buildRuntimeView(doc:Document,visual:Visual,layout:ArchLayout,showLegen
  }
  const staged=Object.values(nodes).some(n=>n.maturity||n.parts?.some(p=>p.maturity))||edges.some(e=>e.maturity);
  return {
-  id:visual.id,docId:doc.id,title:visual.title??visual.question,question:visual.question,takeaway:visual.takeaway,
+  nameSize:layout.metrics.nameSize,id:visual.id,docId:doc.id,title:visual.title??visual.question,question:visual.question,takeaway:visual.takeaway,
   hasPlanned:layout.hasPlanned||edges.some(e=>e.planned),hasForbidden:layout.hasForbidden,
   nodes,edges,invariants:visual.invariants??[],flows,omissions:visual.omissions??[],
   pptx:architecturePptxPayload(layout,{
@@ -323,6 +327,15 @@ body.arch-inline .arch-canvas-card{background:transparent;border:0;border-radius
 .arch-view.is-active{display:block}
 .arch-view svg{display:block;width:100%;height:auto;max-width:100%}
 body.arch-inline .arch-view svg{min-width:620px}
+.arch-canvas{min-width:0;display:flex;flex-direction:column;gap:8px}
+.arch-zoom{position:sticky;top:8px;z-index:3;align-self:flex-end;display:flex;align-items:center;gap:4px;padding:3px;border:1px solid var(--arch-border);border-radius:8px;background:var(--arch-card)}
+.arch-zoom .arch-btn{min-width:30px;min-height:28px;color:var(--arch-fg)}
+.arch-zoom .arch-btn[aria-disabled="true"]{opacity:.45;cursor:default}
+.arch-zoom-level{min-width:44px;text-align:center;font-size:12px;color:var(--arch-muted);font-variant-numeric:tabular-nums}
+@media (pointer:coarse){.arch-zoom .arch-btn{min-width:44px;min-height:44px}}
+/* one finger scrolls; two fingers are the page's own pinch handler, and the browser's zoom stays free outside the card */
+body.arch-standalone .arch-canvas-card{overflow:auto;touch-action:pan-x pan-y}
+body.arch-standalone .arch-view svg{width:calc(100%*var(--arch-zoom,1));max-width:none}
 .uxb-node{cursor:pointer;transition:opacity 140ms ease}
 .uxb-node:hover .uxb-node-frame{filter:brightness(1.04)}
 .uxb-edge,.uxb-label,.uxb-group{transition:opacity 140ms ease}
@@ -657,13 +670,117 @@ const RUNTIME_SCRIPT=`(function(){
     renderDetails(view,focusId);
   }
 
-  /** Bring a part into view. Under the drawing the open panel is docked over the bottom of the window, so the part has to clear it. */
-  function reveal(el){
-    if(!el||!inspectorEl||!canvasCard)return;
-    const box=el.getBoundingClientRect(),panel=inspectorEl.getBoundingClientRect(),beside=panel.left>=canvasCard.getBoundingClientRect().right;
-    const limit=(beside?window.innerHeight:Math.min(window.innerHeight,panel.top))-12;
-    const down=Math.min(box.bottom-limit,box.top-12);
-    if(down>0)window.scrollBy(0,down);
+  /** The part of the drawing a reader can see. Under the drawing the open panel is docked over the bottom of the window. */
+  function visibleArea(){
+    const card=canvasCard.getBoundingClientRect(),panel=inspectorEl?.getBoundingClientRect();
+    const floor=!panel||panel.left>=card.right?window.innerHeight:Math.min(window.innerHeight,panel.top);
+    return {left:card.left,right:card.right,top:Math.max(card.top,0),bottom:Math.min(card.bottom,floor),floor:floor};
+  }
+  /** The first part, and each further one that fits into a space of that size together with those before it. */
+  function fitting(els,width,height){
+    let box=null;
+    return els.filter(el=>{
+      const q=el.getBoundingClientRect(),sum=box?{left:Math.min(box.left,q.left),right:Math.max(box.right,q.right),top:Math.min(box.top,q.top),bottom:Math.max(box.bottom,q.bottom)}:q;
+      if(box&&(sum.right-sum.left>width||sum.bottom-sum.top>height))return false;
+      box=sum;return true;
+    });
+  }
+  /** Bring parts into the visible area, clear of the docked panel and of the zoom buttons: inside a zoomed drawing first, and by scrolling the page only for what is left. Parts too far apart to fit with the first are left out, and a first one too large to fit shows its middle, where its name is. */
+  function reveal(...els){
+    if(!canvasCard)return;
+    const room=visibleArea(),shown=fitting(els.filter(el=>el&&el.getClientRects().length),room.right-room.left-24,room.floor-24);
+    if(!shown.length)return;
+    const shift=(start,end,lo,hi)=>{
+      const rects=shown.map(el=>el.getBoundingClientRect()),from=Math.min(...rects.map(q=>q[start])),to=Math.max(...rects.map(q=>q[end]));
+      if(to-from>hi-lo)return shown.length>1?from-lo:(from+to-lo-hi)/2;
+      return from<lo?from-lo:Math.max(0,Math.min(to-hi,from-lo));
+    };
+    let area=visibleArea();
+    canvasCard.scrollLeft+=shift('left','right',area.left+12,area.right-12);
+    const bar=zoomEl?.getBoundingClientRect(),under=bar&&shown.some(el=>el.getBoundingClientRect().right>bar.left);
+    canvasCard.scrollTop+=shift('top','bottom',Math.max(area.top,under?bar.bottom:0)+12,area.bottom-12);
+    area=visibleArea();
+    const down=shift('top','bottom',(under?bar.height+8:0)+12,area.floor-12);
+    if(down)window.scrollBy(0,down);
+  }
+  /** What the reader picked. */
+  function pickedParts(){return [...currentSvg().querySelectorAll('.uxb-node.is-selected')];}
+
+  const zoomEl=document.getElementById('arch-zoom');
+  /** 1 shows the whole width of the drawing; nothing is smaller than that. */
+  let zoom=1,cardHeight=0;
+  function maxZoom(){
+    const svg=currentSvg(),shown=svg.getBoundingClientRect().width/zoom;
+    return Math.max(2,${MAX_NAME_PX}*svg.viewBox.baseVal.width/(currentView().nameSize*shown));
+  }
+  /** How far the open panel, docked under the drawing, reaches over the card; -1 when it is closed or beside the drawing. */
+  function covered(){
+    if(!inspectorEl.classList.contains('is-open')||inspectorEl.getBoundingClientRect().left>=canvasCard.getBoundingClientRect().right)return -1;
+    return Math.max(0,canvasCard.getBoundingClientRect().bottom-visibleArea().floor);
+  }
+  /** A zoomed drawing scrolls in its card both ways. The card may grow to three quarters of the window, or stay as tall as the whole drawing was. With a height to hold it keeps that, and can scroll its end clear of the docked panel, so the page and the zoom buttons stay where they are. */
+  function sizeCard(held){
+    const vb=currentSvg().viewBox.baseVal,whole=currentSvg().getBoundingClientRect().width/zoom*vb.height/vb.width+22;
+    cardHeight=zoom>1?held:0;
+    canvasCard.style.paddingBottom='';
+    canvasCard.style.maxHeight=zoom>1?Math.ceil(cardHeight||Math.max(whole,window.innerHeight*.75))+'px':'';
+    if(cardHeight)canvasCard.style.paddingBottom=10+Math.max(0,covered())+'px';
+  }
+  /** Zoom so that the point of the drawing at from ends up at to. A button press keeps the page where it is, so the button stays under the finger. */
+  function zoomTo(next,from,to,keepPage){
+    if(!zoomEl||!canvasCard)return;
+    const svg=currentSvg(),max=maxZoom(),before=svg.getBoundingClientRect();
+    const held=keepPage&&covered()>=0?cardHeight||canvasCard.offsetHeight:0;
+    zoom=Math.min(max,Math.max(1,next));
+    if(zoom<1.01)zoom=1;
+    canvasCard.style.setProperty('--arch-zoom',String(zoom));
+    sizeCard(held);
+    if(zoom===1){canvasCard.scrollLeft=0;canvasCard.scrollTop=0;}
+    if(from&&to){
+      const off=()=>{const at=svg.getBoundingClientRect();return {x:at.left+(from.x-before.left)/before.width*at.width-to.x,y:at.top+(from.y-before.top)/before.height*at.height-to.y};};
+      const first=off();
+      canvasCard.scrollLeft+=first.x;canvasCard.scrollTop+=first.y;
+      const rest=off().y;
+      if(!keepPage&&Math.abs(rest)>=1)window.scrollBy(0,rest);
+    }
+    zoomEl.querySelector('.arch-zoom-level').textContent=Math.round(zoom*100)+'%';
+    zoomEl.querySelectorAll('[data-zoom]').forEach(btn=>btn.setAttribute('aria-disabled',String(btn.getAttribute('data-zoom')==='in'?zoom>=max:zoom===1)));
+  }
+  function bindZoom(){
+    if(!zoomEl||!canvasCard)return;
+    zoomEl.querySelectorAll('[data-zoom]').forEach(btn=>btn.addEventListener('click',()=>{
+      const area=visibleArea(),kind=btn.getAttribute('data-zoom'),place=el=>el.getBoundingClientRect();
+      // what the reader picked stays in view; once they have scrolled away from it, the middle of what they see counts
+      const parts=pickedParts(),seen=parts.filter(el=>{const q=place(el);return Math.min(q.right,area.right)-Math.max(q.left,area.left)>4&&Math.min(q.bottom,area.bottom)-Math.max(q.top,area.top)>4;});
+      const q=seen.length?place(seen[0]):area,at={x:(q.left+q.right)/2,y:(q.top+q.bottom)/2};
+      zoomTo(kind==='fit'?1:kind==='in'?zoom*1.5:zoom/1.5,at,at,true);
+      const now=visibleArea();
+      if(seen.length)reveal(...fitting([...seen,...parts.filter(el=>!seen.includes(el))],now.right-now.left-24,now.bottom-now.top-24));
+    }));
+    canvasCard.addEventListener('wheel',ev=>{
+      if(!ev.ctrlKey&&!ev.metaKey)return;
+      ev.preventDefault();
+      const at={x:ev.clientX,y:ev.clientY},turn=ev.deltaY*(ev.deltaMode===1?16:1);
+      zoomTo(zoom*Math.exp(-Math.max(-40,Math.min(40,turn))*.01),at,at);
+    },{passive:false});
+    let pinch=null;
+    const fingers=ev=>{const a=ev.touches[0],b=ev.touches[1];return {x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,gap:Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))};};
+    canvasCard.addEventListener('touchstart',ev=>{
+      if(ev.touches.length!==2){pinch=null;return;}
+      ev.preventDefault();
+      const at=fingers(ev);pinch={at:at,gap:at.gap,zoom:zoom};
+    },{passive:false});
+    canvasCard.addEventListener('touchmove',ev=>{
+      if(!pinch||ev.touches.length!==2)return;
+      ev.preventDefault();
+      const at=fingers(ev);
+      zoomTo(pinch.zoom*at.gap/pinch.gap,pinch.at,at);
+      pinch.at=at;
+    },{passive:false});
+    for(const name of ['touchend','touchcancel'])canvasCard.addEventListener(name,()=>{pinch=null;});
+    // a turned phone or a resized window shows the whole drawing again; a browser bar that slides away changes only the height
+    let width=document.documentElement.clientWidth;
+    window.addEventListener('resize',()=>{const now=document.documentElement.clientWidth;if(now!==width){width=now;zoomTo(1);}});
   }
   /** Beside the drawing the panel ends at the bottom of the window, wherever the page is scrolled to, and scrolls inside itself. */
   function sizePanel(){
@@ -712,7 +829,7 @@ const RUNTIME_SCRIPT=`(function(){
       if(!n){
         inspectorEl.innerHTML=inspectorHead('Overview',view.title)
           +'<p class="arch-insp-desc">'+esc(view.takeaway||view.question)+'</p>'
-          +'<div class="arch-facet"><div class="arch-facet-label">How to explore</div><p class="arch-facet-val">Click any component to inspect its role, dependencies, attributes, and owning artifacts. Hover to trace 1-hop connections.</p></div>'
+          +'<div class="arch-facet"><div class="arch-facet-label">How to explore</div><p class="arch-facet-val">Click any component to inspect its role, dependencies, attributes, and owning artifacts. Hover to trace 1-hop connections. Zoom with the buttons above the drawing, by pinching it, or with Ctrl or Cmd and the wheel.</p></div>'
           +(view.omissions.length?'<div class="arch-omissions"><strong>Omissions:</strong> '+view.omissions.map(esc).join(' ')+'</div>':'');
       }else{
         const badge=[n.maturity?stageLabel(n.maturity):'',n.statusLabel||[n.provider,n.role,n.status].filter(Boolean).join(' · ')].filter(Boolean).join(' · ')||'Component';
@@ -741,6 +858,7 @@ const RUNTIME_SCRIPT=`(function(){
       // shorter details under a pointer must not shorten the page and move the drawing
       if(canvasCard)inspectorEl.style.minHeight=n&&!inspectorEl.classList.contains('is-open')?tall+'px':'';
       sizePanel();
+      if(cardHeight&&!inspectorEl.classList.contains('is-open'))sizeCard(0);
       inspectorEl.querySelectorAll('[data-close-details]').forEach(btn=>btn.addEventListener('click',()=>{selectedId=null;hoveredId=null;applyHighlight();}));
     }
     document.querySelectorAll('[data-jump-view]').forEach(btn=>{
@@ -864,6 +982,7 @@ const RUNTIME_SCRIPT=`(function(){
     viewEls.forEach((el,i)=>el.classList.toggle('is-active',i===idx));
     viewTabEls.forEach((el,i)=>{el.classList.toggle('is-active',i===idx);el.setAttribute('aria-selected',String(i===idx));});
     const view=currentView();
+    zoomTo(1);
     if(titleEl)titleEl.textContent=view.title;
     if(subtitleEl)subtitleEl.textContent=view.takeaway||view.question;
     if(canvasCard)canvasCard.classList.toggle('is-overview',!showInternals);
@@ -910,6 +1029,7 @@ const RUNTIME_SCRIPT=`(function(){
   if(clearBtn)clearBtn.addEventListener('click',()=>{selectedId=null;hoveredId=null;activeFlowId=null;activeStepId=null;activeInvariantId=null;renderInvariants();renderFlows();applyHighlight();syncQuery();});
   document.addEventListener('keydown',ev=>{if(ev.key==='Escape'){selectedId=null;hoveredId=null;activeFlowId=null;activeStepId=null;activeInvariantId=null;renderInvariants();renderFlows();applyHighlight();syncQuery();}});
   /*__PPTX_CLICK__*/
+  bindZoom();
   window.addEventListener('scroll',sizePanel,{passive:true});
   window.addEventListener('resize',sizePanel);
   setView(initialIndex,true);
@@ -961,7 +1081,7 @@ export function renderArchitectureHtml(input:Document|Document[],options:Archite
  const controls=`<div class="arch-bar">${viewTabs}<div class="arch-controls">${maturityMenu(primary.runtime)}<label class="arch-check"><input id="arch-toggle-internals" type="checkbox" checked /> Internals</label><label class="arch-check"><input id="arch-toggle-compact-canvas" type="checkbox" /> Compact canvas</label><div class="arch-theme" role="group" aria-label="Theme"><button type="button" class="arch-btn" data-theme="light" aria-pressed="false">Light</button><button type="button" class="arch-btn" data-theme="dark" aria-pressed="false">Dark</button><button type="button" class="arch-btn is-active" data-theme="system" aria-pressed="true">System</button></div><details class="arch-download" id="arch-download"><summary class="arch-btn">Download</summary><div class="arch-download-menu" role="menu"><button type="button" class="arch-btn" id="arch-download-svg" role="menuitem">Download SVG</button><button type="button" class="arch-btn" id="arch-download-png" role="menuitem">Download PNG</button><button type="button" class="arch-btn" id="arch-download-pptx" role="menuitem">Download PPTX</button></div></details><button type="button" id="arch-clear" class="arch-btn" hidden>Reset</button></div></div><nav id="arch-breadcrumbs" class="arch-breadcrumbs" aria-label="Drilldown path" hidden></nav>`;
  const canvas=`<div class="arch-canvas-card">${rendered.map((r,i)=>`<div class="arch-view${i===0?' is-active':''}" data-view-index="${i}">${r.svg.trim()}</div>`).join('')}</div>`;
  const main=mode==='standalone'
-  ?`<div class="arch-main">${canvas}<aside id="arch-inspector" class="arch-inspector" aria-live="polite"></aside></div><section id="arch-flows" class="arch-flows" hidden></section>`
+  ?`<div class="arch-main"><div class="arch-canvas"><div id="arch-zoom" class="arch-zoom" role="group" aria-label="Zoom the drawing"><button type="button" class="arch-btn" data-zoom="out" aria-label="Zoom out">−</button><span class="arch-zoom-level" role="status">100%</span><button type="button" class="arch-btn" data-zoom="in" aria-label="Zoom in">+</button><button type="button" class="arch-btn" data-zoom="fit" aria-label="Fit the whole drawing">Fit</button></div>${canvas}</div><aside id="arch-inspector" class="arch-inspector" aria-live="polite"></aside></div><section id="arch-flows" class="arch-flows" hidden></section>`
   :`${canvas}<div class="arch-detail-strip"><div id="arch-detail-text" class="arch-detail-text"></div></div>`;
 
  const script=RUNTIME_SCRIPT
