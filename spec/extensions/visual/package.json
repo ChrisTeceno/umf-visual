@@ -1,12 +1,12 @@
 {
   "id": "umf.visual",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "coreVersion": "0.10.0",
   "description": "Renderer-neutral visual declarations: shared geometric shapes, named ports, relationships, walkthroughs and container layout intent; rendering themes remain separate",
   "schema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "urn:umf:visual:1.7.0",
-    "title": "UMF visual vocabulary 1.7.0",
+    "$id": "urn:umf:visual:1.8.0",
+    "title": "UMF visual vocabulary 1.8.0",
     "type": "object",
     "required": [
       "id",
@@ -141,6 +141,14 @@
         },
         "minItems": 1,
         "description": "Diagram-level or scoped architectural invariants declared alongside the graph (for example, authority or durability guarantees)."
+      },
+      "feedback": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/feedbackItem"
+        },
+        "minItems": 1,
+        "description": "Risks and open questions about the visual. Feedback IDs share the visual namespace. A scope names the boxes and lines a feedback item is about; without one it is about the whole visual. A feedback item states what its author is unsure or worried about; it does not change what the graph declares."
       },
       "sequence": {
         "$ref": "#/$defs/sequence"
@@ -792,6 +800,41 @@
             "minLength": 1
           },
           "value": {
+            "type": "string",
+            "minLength": 1
+          },
+          "detail": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scope": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/id"
+            },
+            "minItems": 1
+          }
+        }
+      },
+      "feedbackItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "text"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "kind": {
+            "enum": [
+              "risk",
+              "question"
+            ],
+            "description": "risk: something that may go wrong. question: something still to be answered."
+          },
+          "text": {
             "type": "string",
             "minLength": 1
           },
@@ -1793,7 +1836,7 @@
       }
     }
   },
-  "semantics": "CONTRACT-083 plus explicit renderer-neutral 1.2 shape, port, identification, and layout vocabulary and the 1.4 process role and document/multiple-documents shapes. Process names a depicted process/activity in a diagram; it does not assert an operating-system process or executable behavior. Document shapes identify diagram notation; multiple-documents does not assert quantity, cardinality, or a minimum count. Shapes and roles are independent; geometry and renderer styling remain independent. Layout order is declarative; it is validated against direct children and does not add coordinates, colors, or renderer styles. Port identifiers are node-local and are not inferred from entity field keys. 1.5 adds the architecture flow form (every node in a zone group, root groups are tiers, no node-count cap) and an optional node provider (azure, databricks, custom, external, user) naming who supplies the component; an edge with emphasis focus is the primary path. 1.7 adds document-local evidence state declarations and node references for flow/architecture.",
+  "semantics": "CONTRACT-083 plus explicit renderer-neutral 1.2 shape, port, identification, and layout vocabulary and the 1.4 process role and document/multiple-documents shapes. Process names a depicted process/activity in a diagram; it does not assert an operating-system process or executable behavior. Document shapes identify diagram notation; multiple-documents does not assert quantity, cardinality, or a minimum count. Shapes and roles are independent; geometry and renderer styling remain independent. Layout order is declarative; it is validated against direct children and does not add coordinates, colors, or renderer styles. Port identifiers are node-local and are not inferred from entity field keys. 1.5 adds the architecture flow form (every node in a zone group, root groups are tiers, no node-count cap) and an optional node provider (azure, databricks, custom, external, user) naming who supplies the component; an edge with emphasis focus is the primary path. 1.7 adds document-local evidence state declarations and node references for flow/architecture. 1.8 adds root feedback: risks and open questions whose optional scope names existing boxes and lines.",
   "scopes": [
     "document"
   ],
@@ -1805,8 +1848,8 @@
     ],
     "native": {
       "system": "UMF-authored visual vocabulary",
-      "version": "1.7.0",
-      "subset": "Versioned declarations in UMF JSON/YAML; 1.4 adds a renderer-neutral process diagram role while preserving 1.3 layout, shape, port and note vocabulary; 1.7 adds architecture evidence states; no renderer, layout engine or Mermaid compatibility claimed"
+      "version": "1.8.0",
+      "subset": "Versioned declarations in UMF JSON/YAML; 1.4 adds a renderer-neutral process diagram role while preserving 1.3 layout, shape, port and note vocabulary; 1.7 adds architecture evidence states; 1.8 adds root feedback; no renderer, layout engine or Mermaid compatibility claimed"
     },
     "evidence": [
       "tests/visual/vocabulary.test.ts",

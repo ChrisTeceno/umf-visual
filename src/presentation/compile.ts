@@ -84,6 +84,11 @@ const path=(part:string)=>BASE+(part.startsWith('/')?part:'/'+part);
 
 /** Compile an unchanged UMF document to native diagram source. This checks, then draws. */
 export function compilePresentation(document:Document,options:PresentationOptions):PresentationResult {
+ const result=compileForm(document,options);
+ if(!result.ok||!getVisual(document).feedback?.length)return result;
+ return {...result,omissions:[...result.omissions,{sourcePath:BASE+'/feedback',reason:'Feedback is not drawn by this form; it remains in the source document.'}]};
+}
+function compileForm(document:Document,options:PresentationOptions):PresentationResult {
  if(!document||typeof document!=='object')return {ok:false,diagnostics:[diag('PRESENTATION_DOCUMENT','/','Expected a UMF document.')]};
  let validation;
  try{validation=inspectVisual(document);}catch{return {ok:false,diagnostics:[diag('PRESENTATION_DOCUMENT','/','The input is not a safely readable UMF document.')]};}

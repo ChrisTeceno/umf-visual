@@ -7,6 +7,7 @@ import {visualRegistry as visualRegistry14, inspectVisual as inspectVisual14} fr
 import {visualRegistry as visualRegistry15, inspectVisual as inspectVisual15} from './legacy-1-5.js';
 import legacyManifest from '../../../spec/extensions/visual/1.0.0/package.json';
 import manifest16 from '../../../spec/extensions/visual/1.6.0/package.json';
+import manifest17 from '../../../spec/extensions/visual/1.7.0/package.json';
 import manifest from '../../../spec/extensions/visual/package.json';
 import {Registry,validateDocument,copyJson,readDocument,writeDocument,UmfError,pointer,type Document,type Json,type Diagnostic,type ExtensionPackage,type Validation} from '@umf/core';
 import {admitDocument, admissionDiagnostic, checkDocument} from './document-check.js';
@@ -14,8 +15,8 @@ import type {VisualDefs,VisualShape} from './generated';
 export const VISUAL_EXTENSION='umf.visual';
 // Preserve released authoring defaults; 1.1.0 is an explicit opt-in.
 export const VISUAL_VERSION='1.0.0';
-export const LATEST_VISUAL_VERSION='1.7.0';
-export type VisualVersion=typeof VISUAL_VERSION|'1.1.0'|'1.2.0'|'1.3.0'|'1.4.0'|'1.5.0'|'1.6.0'|typeof LATEST_VISUAL_VERSION;
+export const LATEST_VISUAL_VERSION='1.8.0';
+export type VisualVersion=typeof VISUAL_VERSION|'1.1.0'|'1.2.0'|'1.3.0'|'1.4.0'|'1.5.0'|'1.6.0'|'1.7.0'|typeof LATEST_VISUAL_VERSION;
 export const visualPackage=legacyManifest as unknown as ExtensionPackage;
 export const latestVisualPackage=manifest as unknown as ExtensionPackage;
 export type {VisualDefs,VisualShape} from './generated';
@@ -58,6 +59,7 @@ export type VisualProvider=NonNullable<VisualDefs['node']['provider']>;
 export type VisualAttribute=VisualDefs['attribute'];
 export type VisualPart=VisualDefs['part'];
 export type VisualInvariant=VisualDefs['invariant'];
+export type VisualFeedback=VisualDefs['feedbackItem'];
 export type VisualFlow=VisualDefs['flow'];
 export type VisualMessage=VisualDefs['sequence']['messages'][number];
 export type VisualSequenceNote=NonNullable<VisualDefs['sequence']['notes']>[number];
@@ -165,9 +167,11 @@ function semantics(value:Json,context:{document:Document;path:string;scope:strin
   if(!sort)add('VISUAL_REFERENCE',path,'Missing '+sorts.join(' or ')+' '+JSON.stringify(id));
   else if(sorts.length&&!sorts.includes(sort))add('VISUAL_REFERENCE',path,JSON.stringify(id)+' is a '+sort+', not a '+sorts.join(' or '));
  };
+ // A frozen package that does not declare feedback leaves the field uninterpreted, as for any unknown property.
+ const feedback=Object.hasOwn(schema.properties,'feedback')?v.feedback:undefined;
  const s=v.sequence,st=v.structure,sm=v.state,t=v.timeline,c=v.comparison,m=v.metric;
  const declarations:[{id:string}[]|undefined,string,string][]=[
-  [v.annotations,'annotation','/annotations'],[v.invariants,'invariant','/invariants'],[v.groups,'group','/groups'],[v.nodes,'node','/nodes'],[v.edges,'edge','/edges'],[v.steps,'step','/steps'],[v.flows,'flow','/flows'],
+  [v.annotations,'annotation','/annotations'],[v.invariants,'invariant','/invariants'],[feedback,'feedback item','/feedback'],[v.groups,'group','/groups'],[v.nodes,'node','/nodes'],[v.edges,'edge','/edges'],[v.steps,'step','/steps'],[v.flows,'flow','/flows'],
   [s?.participants,'participant','/sequence/participants'],[s?.messages,'message','/sequence/messages'],[s?.notes,'sequence note','/sequence/notes'],
   [st?.layers,'layer','/structure/layers'],[st?.references,'reference','/structure/references'],
   [sm?.transitions,'transition','/state/transitions'],
@@ -203,6 +207,7 @@ function semantics(value:Json,context:{document:Document;path:string;scope:strin
   if(edge.toPort!==undefined&&!portsByNode.get(to.node)?.has(edge.toPort))add('VISUAL_PORT',path+'/toPort','Node '+JSON.stringify(to.node)+' declares no port '+JSON.stringify(edge.toPort));
  });
  each(v.invariants,'/invariants',(invariant,path)=>{each(invariant.scope,path+'/scope',(id,at)=>resolve(id,[],at));});
+ each(feedback,'/feedback',(feedbackItem,path)=>{each(feedbackItem.scope,path+'/scope',(id,at)=>resolve(id,['node','participant','edge','reference','transition','message'],at));});
  const validateStep=(step:VisualStep,path:string)=>{
   each(step.focus,path+'/focus',(id,at)=>resolve(id,[],at));
   // An unnumbered step's mark says when it happens: its when's words, or its tag.
@@ -426,18 +431,21 @@ function advise(payload:unknown):Diagnostic[]{
 function visualRegistry16():Registry{
  return visualRegistry15().register(manifest16 as unknown as ExtensionPackage,(value,context)=>semantics(value,context,manifest16.schema));
 }
-export function visualRegistry():Registry{return visualRegistry16().register(latestVisualPackage,semantics);}
+function visualRegistry17():Registry{
+ return visualRegistry16().register(manifest17 as unknown as ExtensionPackage,(value,context)=>semantics(value,context,manifest17.schema));
+}
+export function visualRegistry():Registry{return visualRegistry17().register(latestVisualPackage,semantics);}
 // Registration compiles the payload schema; the API reuses one registry, which nothing mutates after registration.
 let shared:Registry|undefined;
 const registry=()=>shared??=visualRegistry();
 // Each frozen package is compiled again on every check. A 1.0 document only needs the 1.0 registry;
-// compiling 1.1 through 1.6 beside it made catalogue validation several times slower and changed no diagnostic.
+// compiling 1.1 through 1.7 beside it made catalogue validation several times slower and changed no diagnostic.
 const versionRegistries=new Map<string,Registry>();
 function registryFor(version:string|undefined):Registry{
  if(version===LATEST_VISUAL_VERSION||version===undefined)return registry();
  const cached=versionRegistries.get(version);
  if(cached)return cached;
- const created=version==='1.0.0'?visualRegistry10():version==='1.1.0'?visualRegistry11():version==='1.2.0'?visualRegistry12():version==='1.3.0'?visualRegistry13():version==='1.4.0'?visualRegistry14():version==='1.5.0'?visualRegistry15():version==='1.6.0'?visualRegistry16():undefined;
+ const created=version==='1.0.0'?visualRegistry10():version==='1.1.0'?visualRegistry11():version==='1.2.0'?visualRegistry12():version==='1.3.0'?visualRegistry13():version==='1.4.0'?visualRegistry14():version==='1.5.0'?visualRegistry15():version==='1.6.0'?visualRegistry16():version==='1.7.0'?visualRegistry17():undefined;
  if(!created)return registry();
  versionRegistries.set(version,created);
  return created;
@@ -465,7 +473,7 @@ export function inspectVisual(document:Document):VisualInspection {
 }
 function requireProfile(doc:Document):void {
  const payload=doc.extensions?.[VISUAL_EXTENSION];
- if(![VISUAL_VERSION,'1.1.0','1.2.0','1.3.0','1.4.0','1.5.0','1.6.0',LATEST_VISUAL_VERSION].includes(doc.vocabularies[VISUAL_EXTENSION]?.version??'')||!payload||typeof payload!=='object'||Array.isArray(payload))throw new UmfError('VISUAL_PROFILE','Expected umf.visual 1.0.0, 1.1.0, 1.2.0, 1.3.0, 1.4.0, 1.5.0, 1.6.0 or 1.7.0 and a document-level visual');
+ if(![VISUAL_VERSION,'1.1.0','1.2.0','1.3.0','1.4.0','1.5.0','1.6.0','1.7.0',LATEST_VISUAL_VERSION].includes(doc.vocabularies[VISUAL_EXTENSION]?.version??'')||!payload||typeof payload!=='object'||Array.isArray(payload))throw new UmfError('VISUAL_PROFILE','Expected umf.visual 1.0.0, 1.1.0, 1.2.0, 1.3.0, 1.4.0, 1.5.0, 1.6.0, 1.7.0 or 1.8.0 and a document-level visual');
 }
 function requireValid(doc:Document):void {const result=inspectVisual(doc);if(!result.valid)throw new UmfError('VISUAL_DOCUMENT',JSON.stringify(result.diagnostics));}
 export function readVisualDocument(text:string,format:'json'|'yaml'='yaml'):Document{const doc=readDocument(text,format);requireProfile(doc);requireValid(doc);return doc;}
@@ -487,11 +495,11 @@ export function editVisual(doc:Document,update:(visual:Visual)=>Visual):Document
 }
 
 /** Opt in to a newer visual vocabulary while preserving native companions. */
-export function upgradeVisualDocument(document:Document,targetVersion:'1.1.0'|'1.2.0'|'1.3.0'|'1.4.0'|'1.5.0'|'1.6.0'|'1.7.0'='1.1.0'):Document {
- if(targetVersion!=='1.1.0'&&targetVersion!=='1.2.0'&&targetVersion!=='1.3.0'&&targetVersion!=='1.4.0'&&targetVersion!=='1.5.0'&&targetVersion!=='1.6.0'&&targetVersion!=='1.7.0')throw new UmfError('VISUAL_UPGRADE_TARGET','Choose upgrade target 1.1.0, 1.2.0, 1.3.0, 1.4.0, 1.5.0, 1.6.0 or 1.7.0');
+export function upgradeVisualDocument(document:Document,targetVersion:'1.1.0'|'1.2.0'|'1.3.0'|'1.4.0'|'1.5.0'|'1.6.0'|'1.7.0'|'1.8.0'='1.1.0'):Document {
+ if(targetVersion!=='1.1.0'&&targetVersion!=='1.2.0'&&targetVersion!=='1.3.0'&&targetVersion!=='1.4.0'&&targetVersion!=='1.5.0'&&targetVersion!=='1.6.0'&&targetVersion!=='1.7.0'&&targetVersion!=='1.8.0')throw new UmfError('VISUAL_UPGRADE_TARGET','Choose upgrade target 1.1.0, 1.2.0, 1.3.0, 1.4.0, 1.5.0, 1.6.0, 1.7.0 or 1.8.0');
  requireProfile(document);
  const currentVersion=document.vocabularies[VISUAL_EXTENSION]?.version;
- const rank:Record<string,number>={'1.0.0':0,'1.1.0':1,'1.2.0':2,'1.3.0':3,'1.4.0':4,'1.5.0':5,'1.6.0':6,'1.7.0':7};
+ const rank:Record<string,number>={'1.0.0':0,'1.1.0':1,'1.2.0':2,'1.3.0':3,'1.4.0':4,'1.5.0':5,'1.6.0':6,'1.7.0':7,'1.8.0':8};
  if((rank[currentVersion??'']??-1)>(rank[targetVersion]??-1))throw new UmfError('VISUAL_DOWNGRADE','A visual document cannot be downgraded by upgradeVisualDocument');
  const result=copyJson(document) as unknown as Document;
  result.vocabularies[VISUAL_EXTENSION]={...result.vocabularies[VISUAL_EXTENSION],version:targetVersion};

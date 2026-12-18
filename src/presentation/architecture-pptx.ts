@@ -14,7 +14,11 @@ export interface ArchitecturePptxPayload {
  boxes:{id:string;provider?:string;role?:string;dashed:boolean;x:number;y:number;w:number;h:number;nameLines:string[];detailLines:string[];parts:ArchitecturePptxPart[]}[];
  routes:{id:string;dashed:boolean;planned:boolean;forbidden:boolean;directed:boolean;bidirectional:boolean;primary:boolean;muted:boolean;points:[number,number][];hops:[number,number][];label?:{text:string;x:number;y:number;w:number;h:number}}[];
  legend:{key:string;kind:string;label:string;x:number;y:number}[];
+ /** Present only when the document has feedback: the marks on boxes and lines, and the text for the notes. */
+ feedback?:{marks:{on:'node'|'edge';target:string;kind:'risk'|'question';x:number;y:number;r:number}[];notes:ArchitecturePptxNote[]};
 }
+/** One feedback item for the notes: its words, and the boxes and lines it is about, so a filter can leave out what it hides. */
+export interface ArchitecturePptxNote {text:string;scope:{id:string;name:string}[]}
 export interface ArchitecturePptxPart {
  id?:string;x:number;y:number;w:number;h:number;dashed:boolean;focus:boolean;
  labelLines:string[];detailLines:string[];itemLines:string[];
@@ -22,7 +26,7 @@ export interface ArchitecturePptxPart {
 export interface ArchitecturePptxModel extends ArchitecturePptxPayload {theme:'light'|'dark'}
 
 /** Geometry and copy the download action needs. Colors are applied later from the active theme. */
-export function architecturePptxPayload(layout:ArchLayout,view:{title:string;takeaway?:string;omissions:string[];summaries:{id:string;label:string;summary:string}[];showLegend:boolean}):ArchitecturePptxPayload {
+export function architecturePptxPayload(layout:ArchLayout,view:{title:string;takeaway?:string;omissions:string[];summaries:{id:string;label:string;summary:string}[];showLegend:boolean;feedback?:ArchitecturePptxNote[]}):ArchitecturePptxPayload {
  const compact=layout.compact;
  const lineStep=compact?13:17;
  const height=view.showLegend?layout.height:Math.ceil(layout.legend.y+(compact?4:8));
@@ -54,7 +58,8 @@ export function architecturePptxPayload(layout:ArchLayout,view:{title:string;tak
    primary:r.primary,muted:r.muted,points:r.points.map(p=>[p[0],p[1]] as [number,number]),hops:r.hops.map(p=>[p[0],p[1]] as [number,number]),
    ...(r.label?{label:{text:r.label.text,x:r.label.x,y:r.label.y,w:r.label.w,h:r.label.h}}:{})
   })),
-  legend:layout.legend.items.map(i=>({key:i.key,kind:i.kind,label:i.label,x:i.x,y:i.y}))
+  legend:layout.legend.items.map(i=>({key:i.key,kind:i.kind,label:i.label,x:i.x,y:i.y})),
+  ...(view.feedback?.length?{feedback:{marks:layout.feedbackMarks.map(m=>({on:m.on,target:m.target,kind:m.kind,x:m.x,y:m.y,r:m.r})),notes:[...view.feedback]}}:{})
  };
 }
 
@@ -210,11 +215,21 @@ export function buildArchitecturePptx(model:ArchitecturePptxModel):Uint8Array {
   const color=route.forbidden?paint.forbidden:paint.header;
   sp('pill:'+route.id,X(l.x-l.w/2),Y(l.y-l.h/2),D(l.w),D(l.h),roundGeom(D(l.w),D(l.h),4),fill,{color:stroke,w:lnW(1),dash:route.forbidden===true},tx([{text:l.text,size:model.metrics.labelSize,bold:route.forbidden===true,color}],'ctr','ctr'));
  }
+ const feedbackSign=(name:string,kind:string,x:number,y:number,r:number)=>{
+  const risk=kind==='risk';
+  sp(name,X(x-r),Y(y-r),D(2*r),D(2*r),'<a:prstGeom prst="'+(risk?'triangle':'ellipse')+'"><a:avLst/></a:prstGeom>',paint.ink,{color:paint.bg,w:lnW(1.6)},tx([],'ctr','ctr'));
+  // its own text box: the text area inside a small triangle is too small to hold a sign
+  const size=Math.max(500,Math.round(r*1.2*scale/914400*72*100)),h=size*12700/100*1.2;
+  fixedText(name+':sign',X(x-r),Y(y+(risk?r*0.2:0))-h/2,D(2*r),h,[{text:risk?'!':'?',size,bold:true,color:paint.bg}],'ctr');
+ };
+ for(const mark of model.feedback?.marks??[])feedbackSign('feedback:'+mark.kind+':'+mark.target,mark.kind,mark.x,mark.y,mark.r);
  if(model.showLegend){
   const swW=compact?22:30,swH=compact?14:20;
   model.legend?.forEach((item,index)=>{
    const name='legend:'+item.kind+':'+item.key+':'+index;
-   if(item.kind==='primary'){
+   if(item.kind==='feedback'){
+    feedbackSign(name,item.key,item.x+swW/2,item.y+swH/2,compact?7.5:10);
+   }else if(item.kind==='primary'){
     sp(name,X(item.x),Y(item.y+(compact?5:8)),D(swW),D(compact?3:4),roundGeom(D(swW),D(compact?3:4),2),paint.ink,{color:paint.ink,w:lnW(1)},tx([],'l','t'));
    }else if(item.kind==='planned'){
     lineSp(name,X(item.x),Y(item.y+swH/2),X(item.x+swW),Y(item.y+swH/2),paint.planned,2,true,false,false);
@@ -243,7 +258,7 @@ export function buildArchitecturePptx(model:ArchitecturePptxModel):Uint8Array {
   +'<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>'
   +'<p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>'
   +shapes.join('')+'</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>';
- const noteLines=['Omissions',...(model.omissions?.length?model.omissions:['None']),'','Node summaries',...(model.summaries?.length?model.summaries.map(s=>s.label+': '+s.summary):['None'])];
+ const noteLines=['Omissions',...(model.omissions?.length?model.omissions:['None']),'','Node summaries',...(model.summaries?.length?model.summaries.map(s=>s.label+': '+s.summary):['None']),...(model.feedback?['','Feedback',...model.feedback.notes.map(note=>note.text+(note.scope.length?' ('+note.scope.map(item=>item.name).join('; ')+')':''))]:[])];
  const noteBody=noteLines.map(line=>'<a:p><a:pPr/><a:r><a:rPr lang="en-US" sz="1200" dirty="0"><a:latin typeface="Arial"/><a:solidFill><a:srgbClr val="1F2328"/></a:solidFill></a:rPr><a:t xml:space="preserve">'+esc(line)+'</a:t></a:r></a:p>').join('');
  const notes='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
   +'<p:notes xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree>'

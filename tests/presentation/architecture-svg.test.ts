@@ -1085,7 +1085,7 @@ describe('architecture SVG',()=>{
    invariants:['Loans per reader','Days per loan','Floors','Desks'].map((label,i)=>({id:'fact'+i,label,value:String(10*(i+1))}))});
   let built='';
   const html=()=>{if(built)return built;const page=renderArchitectureHtml([12,3,3].map((places,n)=>createVisualDocument(library(n+1,places),'test:library-'+n,'1.6.0')),{mode:'standalone'});expect(page.ok).toBe(true);if(!page.ok)throw new Error();return built=page.html;};
-  const open=async(browser:Browser,width:number,height:number)=>{const tab=await (await browser.newContext({viewport:{width,height},hasTouch:true,isMobile:width<700})).newPage();await tab.setContent(html(),{waitUntil:'load'});return tab;};
+  const open=async(browser:Browser,width:number,height:number,content=html())=>{const tab=await (await browser.newContext({viewport:{width,height},hasTouch:true,isMobile:width<700})).newPage();await tab.setContent(content,{waitUntil:'load'});return tab;};
   const box=(id:string)=>'.arch-view.is-active .uxb-node[data-id="'+id+'"]',label=(id:string)=>'.arch-view.is-active .uxb-label[data-edge="'+id+'"]',wire=(id:string)=>'.arch-view.is-active .uxb-edge[data-id="'+id+'"] path';
   /** Whether the middle of a box or label, or some point of a wire, can be seen, and where the page and the panel are. */
   const look=(tab:Page,about:string)=>tab.evaluate(about=>{
@@ -1121,6 +1121,27 @@ describe('architecture SVG',()=>{
     }
    }finally{await browser.close();}
   },120_000);
+  it('shows what a picked feedback item is about clear of the docked panel, and keeps it there while the buttons zoom',async()=>{
+   const ids=['b00','b011','b25','down00','side01'],visual:Visual={...library(1,12),feedback:ids.map(id=>({id:'ask-'+id,kind:'question',text:'Is '+id+' still needed?',scope:[id]}))};
+   const page=renderArchitectureHtml(createVisualDocument(visual,'test:library-asks','1.8.0'),{mode:'standalone'});expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+   const browser=await chromium.launch({headless:true});
+   try{
+    for(const [width,height] of [[390,844],[390,568],[1024,768]] as const){
+     const tab=await open(browser,width,height,page.html);
+     for(const id of ids){
+      const about=id.startsWith('b')?box(id):label(id);
+      await tab.keyboard.press('Escape');await tab.evaluate(()=>scrollTo(0,0));
+      await tab.locator('#arch-inspector [data-feedback-pick="ask-'+id+'"]').dispatchEvent('click');
+      for(let i=0;i<=3;i++){
+       if(i)await tab.locator('[data-zoom="in"]').click({force:true});
+       expect([width,height,id,i,(await look(tab,about)).seen].join(' ')).toBe([width,height,id,i,true].join(' '));
+      }
+      await tab.locator('[data-zoom="fit"]').click({force:true});
+     }
+     await tab.context().close();
+    }
+   }finally{await browser.close();}
+  },60_000);
   it('does not shorten the page while the details change under a pointer',async()=>{
    const browser=await chromium.launch({headless:true});
    try{
@@ -1435,6 +1456,130 @@ describe('architecture PPTX download',()=>{
   expect(at,name).toBeGreaterThan(0);
   return xml.slice(Math.max(0,at-80),xml.indexOf('</p:sp>',at)+7);
  };
+ describe('feedback',()=>{
+  const base:Visual={id:'shop',kind:'flow',form:'architecture',question:'Where does an order go?',
+   groups:[{id:'front',label:'Front',role:'zone',tier:1},{id:'back',label:'Back',role:'zone',tier:2}],
+   nodes:[{id:'web',label:'Web shop',group:'front'},{id:'cart',label:'Cart',group:'front',maturity:'beta'},{id:'store',label:'Order store',group:'back'},{id:'audit',label:'Audit log',group:'back'}],
+   edges:[{id:'save',from:'web',to:'store',label:'saves order'},{id:'bare',from:'cart',to:'audit'},{id:'log',from:'store',to:'audit',presentation:'implicit'}]};
+  const feedback:Visual['feedback']=[
+   {id:'one-store',kind:'risk',text:'One <b>store</b>',detail:'No copy & no restore test.',scope:['store','save']},
+   {id:'slow',kind:'risk',text:'Slow writes',scope:['store']},
+   {id:'keep',kind:'question',text:'How long are orders kept?',scope:['store','bare']},
+   {id:'owner',kind:'question',text:'Who owns this?'},
+   {id:'trigger',kind:'risk',text:'Trigger is untested',scope:['log']}];
+  const doc=(visual:Visual=base)=>createVisualDocument(visual,'test:shop','1.8.0');
+  const worried=()=>doc({...base,feedback});
+  it('marks boxes and lines by kind, clear of text and other lines, and only when there is feedback',()=>{
+   const {svg,layout,omissions}=draw(worried());wellFormed(svg);expectClean(layout);
+   expect(layout.feedbackMarks.map(m=>[m.on,m.target,m.kind,m.feedback.map(c=>c.id)])).toEqual([
+    ['node','store','risk',['one-store','slow']],['node','store','question',['keep']],['edge','save','risk',['one-store']],['edge','bare','question',['keep']]]);
+   const box=(x:number,y:number,w:number,h:number)=>({x0:x,y0:y,x1:x+w,y1:y+h}),meets=(a:ReturnType<typeof box>,b:ReturnType<typeof box>)=>a.x0<b.x1&&b.x0<a.x1&&a.y0<b.y1&&b.y0<a.y1;
+   const marks=layout.feedbackMarks.map(m=>({m,at:box(m.x-m.r+1,m.y-m.r+1,2*m.r-2,2*m.r-2)}));
+   for(const {m,at} of marks){
+    for(const other of marks)if(other.m!==m)expect(meets(at,other.at)).toBe(false);
+    for(const r of layout.routes)if(r.label)expect(meets(at,box(r.label.x-r.label.w/2,r.label.y-r.label.h/2,r.label.w,r.label.h))).toBe(false);
+    for(const b of layout.boxes)if(b.id!==m.target)expect(meets(at,box(b.x,b.y,b.w,b.h))).toBe(false);
+   }
+   // shape and sign differ, not only colour
+   const mark=(kind:string)=>svg.match(new RegExp('<g class="uxb-feedback" data-kind="'+kind+'".*?</g>'))![0];
+   expect(mark('risk')).toMatch(/<polygon[^>]*>.*>!<\/text>/);expect(mark('question')).toMatch(/<circle[^>]*>.*>\?<\/text>/);
+   expect(svg).toContain('<title>Risk: One &lt;b&gt;store&lt;/b&gt;\nRisk: Slow writes</title>');
+   expect(layout.legend.items.filter(i=>i.kind==='feedback').map(i=>i.label)).toEqual(['Risk','Open question']);
+   const at=(i:number)=>omissions.filter(o=>o.sourcePath.startsWith('/extensions/umf.visual/feedback/'+i)).map(o=>o.sourcePath.split('/feedback/')[1]);
+   expect([0,1,2,3,4].map(at)).toEqual([['0/text','0/detail'],['1/text'],['2/text'],['3'],['4']]);
+   const plain=draw(doc());
+   expect(plain.layout.feedbackMarks).toEqual([]);expect(plain.svg).not.toContain('uxb-feedback');
+   expect(plain.svg).toBe(draw(createVisualDocument(base,'test:shop','1.6.0')).svg);
+   expect(layout.boxes.map(b=>[b.x,b.y])).toEqual(plain.layout.boxes.map(b=>[b.x,b.y]));
+  });
+  it('lists feedback, highlights the scope of the one picked, and shows it with a box or line in both page modes',async()=>{
+   const browser=await chromium.launch({headless:true});
+   try{
+    for(const [mode,panel] of [['standalone','#arch-inspector'],['inline','#arch-detail-text']] as const){
+     const page=renderArchitectureHtml(worried(),{mode});expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+     expect(page.views[0]!.omissions.some(o=>o.sourcePath.includes('/feedback'))).toBe(false);
+     const tab=await browser.newPage({viewport:{width:900,height:700}});
+     await tab.setContent(page.html,{waitUntil:'load'});
+     const details=tab.locator(panel),pick=(id:string)=>details.locator('[data-feedback-pick="'+id+'"]');
+     const lit=()=>tab.locator('.uxb-node:not(.is-dimmed)').evaluateAll(els=>els.map(el=>el.getAttribute('data-id')).sort());
+     expect(await details.locator('[data-feedback-pick]').count()).toBe(5);
+     await pick('one-store').click();
+     for(const part of ['One <b>store</b>','No copy & no restore test.','Order store','saves order (Web shop → Order store)'])expect(await details.innerText()).toContain(part);
+     expect(await lit()).toEqual(['store','web']);
+     expect(await tab.locator('.uxb-edge.is-hit').evaluateAll(els=>els.map(el=>el.getAttribute('data-id')))).toEqual(['save']);
+     // the focus is in the details of the item, not on the button that was pressed, which can lie far down a long list
+     expect(await tab.evaluate(panel=>{const on=document.activeElement!;return [document.querySelector(panel)!.contains(on),on.hasAttribute('data-feedback-pick')];},panel)).toEqual([true,false]);
+     await tab.locator('.uxb-node[data-id="audit"]').hover();
+     expect(await lit()).toEqual(['store','web']);
+     if(mode==='standalone'){
+      for(const [width,height] of [[1400,700],[390,844]] as const){
+       await tab.setViewportSize({width,height});await tab.evaluate(()=>scrollTo(0,0));
+       for(const kind of ['in','in','in','in','fit']){
+        await tab.locator('[data-zoom="'+kind+'"]').click({force:true});
+        const seen=await tab.evaluate(()=>{
+         const card=document.querySelector('.arch-canvas-card')!.getBoundingClientRect(),panel=document.getElementById('arch-inspector')!.getBoundingClientRect(),floor=panel.left>=card.right?innerHeight:Math.min(innerHeight,panel.top);
+         return [...document.querySelectorAll('.uxb-node[data-id="store"],.uxb-label[data-edge="save"]')].some(el=>{const q=el.getBoundingClientRect(),x=q.left+q.width/2,y=q.top+q.height/2;return x>card.left&&x<card.right&&y>Math.max(card.top,0)&&y<Math.min(card.bottom,floor);});
+        });
+        expect([width,kind,seen].join(' ')).toBe([width,kind,true].join(' '));
+       }
+      }
+      await tab.setViewportSize({width:900,height:700});
+     }
+     await pick('owner').click();
+     expect((await lit()).length).toBe(4);
+     await tab.keyboard.press('Escape');
+     expect(await details.locator('[aria-pressed="true"]').count()).toBe(0);
+     // a click on a mark opens the box or line it sits on
+     await tab.locator('.uxb-edge[data-id="save"] .uxb-feedback').click();
+     expect(await details.locator('[data-feedback-pick]').evaluateAll(els=>els.map(el=>el.getAttribute('data-feedback-pick')))).toEqual(['one-store']);
+     await tab.locator('.uxb-node[data-id="store"] .uxb-feedback').first().click();
+     expect(await details.locator('[data-feedback-pick]').evaluateAll(els=>els.map(el=>el.getAttribute('data-feedback-pick')))).toEqual(['one-store','slow','keep']);
+     expect(await tab.locator('.uxb-node[data-id="store"]').getAttribute('aria-label')).toBe('Order store, risk, open question');
+     expect(await tab.locator('.uxb-edge[data-id="bare"]').getAttribute('aria-label')).toBe('Line: Cart → Audit log, open question');
+     await tab.close();
+    }
+   }finally{await browser.close();}
+  },45_000);
+  it('carries marks, legend, and text into the PowerPoint and follows the maturity filter',async()=>{
+   const page=renderArchitectureHtml(worried(),{mode:'standalone'});expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+   const model:ArchitecturePptxModel={...embeddedViews(page.html)[0]!.pptx,theme:'light'};
+   const slideOf=(bytes:Uint8Array)=>partText(inspectZip(bytes),'ppt/slides/slide1.xml');
+   const slide=slideOf(buildArchitecturePptx(model)),notes=partText(inspectZip(buildArchitecturePptx(model)),'ppt/notesSlides/notesSlide1.xml');
+   expect([...slide.matchAll(/name="(feedback:[^"]*)"/g)].map(m=>m[1])).toEqual(['risk:store','question:store','risk:save','question:bare'].flatMap(id=>['feedback:'+id,'feedback:'+id+':sign']));
+   expect(slide).toContain('prst="triangle"');expect(slide).toContain('name="legend:feedback:risk:');
+   for(const text of ['Feedback','Risk: One &lt;b&gt;store&lt;/b&gt; No copy &amp; no restore test. (Order store; saves order: Web shop → Order store)','Open question: Who owns this?'])expect(notes).toContain('>'+text+'</a:t>');
+   const plain=renderArchitectureHtml(doc(),{mode:'standalone'});expect(plain.ok).toBe(true);if(!plain.ok)throw new Error();
+   expect('feedback' in embeddedViews(plain.html)[0]!.pptx).toBe(false);
+   const browser=await chromium.launch({headless:true});
+   try{
+    const tab=await browser.newPage({acceptDownloads:true});
+    await tab.setContent(page.html,{waitUntil:'load'});
+    await tab.locator('[data-maturity-stage="beta"]').evaluate(input=>(input as HTMLInputElement).click());
+    await tab.locator('#arch-download > summary').click();
+    const [deck]=await Promise.all([tab.waitForEvent('download'),tab.locator('#arch-download-pptx').click()]);
+    const filtered=slideOf(new Uint8Array(readFileSync(await deck.path())));
+    expect(filtered).toContain('feedback:risk:store');expect(filtered).not.toContain('feedback:question:bare');
+   }finally{await browser.close();}
+  },30_000);
+  it('leaves the feedback about what an evidence filter hides out of the PowerPoint notes',async()=>{
+   const page=renderArchitectureHtml(doc({...base,
+    evidenceStates:[{id:'live',label:'Live',mark:'Live'},{id:'idea',label:'Idea',mark:'Idea'}],
+    nodes:(base.nodes??[]).map(n=>({...n,evidenceState:n.id==='audit'?'idea':'live'})),
+    feedback:[{id:'slow-log',kind:'risk',text:'The log is slow',scope:['audit']},{id:'log-reader',kind:'question',text:'Who reads the log?',scope:['audit','store']},{id:'owner',kind:'question',text:'Who owns this?'}]}),{mode:'standalone'});
+   expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+   const browser=await chromium.launch({headless:true});
+   try{
+    const tab=await browser.newPage({acceptDownloads:true});
+    await tab.setContent(page.html,{waitUntil:'load'});
+    await tab.locator('[data-evidence-stage="idea"]').evaluate(input=>(input as HTMLInputElement).click());
+    await tab.locator('#arch-download > summary').click();
+    const [deck]=await Promise.all([tab.waitForEvent('download'),tab.locator('#arch-download-pptx').click()]);
+    const notes=partText(inspectZip(new Uint8Array(readFileSync(await deck.path()))),'ppt/notesSlides/notesSlide1.xml');
+    expect(notes).not.toContain('The log is slow');expect(notes).not.toContain('Audit log');
+    for(const text of ['Open question: Who reads the log? (Order store)','Open question: Who owns this?'])expect(notes).toContain('>'+text+'</a:t>');
+   }finally{await browser.close();}
+  },30_000);
+ });
  it('writes the active view as a stored pptx with a shape for every visible zone and node',()=>{
   const page=renderArchitectureHtml(telemetry(),{mode:'standalone'});
   expect(page.ok).toBe(true);if(!page.ok)throw new Error(JSON.stringify(page.diagnostics));
