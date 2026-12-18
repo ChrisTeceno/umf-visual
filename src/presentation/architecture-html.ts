@@ -1099,6 +1099,8 @@ const RUNTIME_SCRIPT=`(function(){
     const view=currentView();
     if(!view.flows.length){flowsContainer.hidden=true;flowsContainer.innerHTML='';return;}
     flowsContainer.hidden=false;
+    // the buttons are rebuilt below, so the one the reader is on is found again by its attribute and value
+    const on=document.activeElement,held=on&&flowsContainer.contains(on)?['data-flow-pick','data-step-pick'].map(name=>[name,on.getAttribute(name)]).find(pair=>pair[1]!==null):null;
     const fl=view.flows.find(f=>f.id===activeFlowId)||null;
     let html='<div class="arch-flow-tabs"><span style="font-size:12px;font-weight:600;align-self:center;margin-right:4px">Flows:</span>';
     html+='<button type="button" class="arch-flow-btn'+(!fl?' is-active':'')+'" data-flow-pick="">All components</button>';
@@ -1119,6 +1121,7 @@ const RUNTIME_SCRIPT=`(function(){
       if(fl.invariant)html+='<div class="arch-flow-inv"><strong>Key invariant:</strong> '+esc(fl.invariant)+'</div>';
     }
     flowsContainer.innerHTML=html;
+    if(held)[...flowsContainer.querySelectorAll('['+held[0]+']')].find(btn=>btn.getAttribute(held[0])===held[1])?.focus({preventScroll:true});
     flowsContainer.querySelectorAll('[data-flow-pick]').forEach(btn=>{
       btn.addEventListener('click',()=>{
         const id=btn.getAttribute('data-flow-pick')||null;

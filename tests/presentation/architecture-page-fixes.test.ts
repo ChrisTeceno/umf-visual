@@ -80,4 +80,22 @@ describe('architecture page: owner review of #40',()=>{
    expect(tab.errors).toEqual([]);
   }finally{await browser.close();}
  },60_000);
+ it('keeps the keyboard focus on the button that was pressed when the walkthrough controls are rebuilt',async()=>{
+  const html=standalone(aiqInt()),flow=getVisual(aiqInt()).flows![0]!;
+  const browser=await chromium.launch({headless:true});
+  try{
+   const tab=await openAt(browser,html,'?view=aiq-studio-internals',1440,900);
+   const focused=()=>tab.evaluate(()=>{const el=document.activeElement!;return el.getAttribute('data-flow-pick')!==null?'flow:'+el.getAttribute('data-flow-pick'):el.getAttribute('data-step-pick')!==null?'step:'+el.getAttribute('data-step-pick'):el.tagName;});
+   const press=async(selector:string)=>{await tab.locator(selector).focus();await tab.keyboard.press('Enter');};
+   await press('[data-flow-pick="'+flow.id+'"]');
+   expect(await focused()).toBe('flow:'+flow.id);
+   for(const step of [flow.steps[1]!,flow.steps[1]!,flow.steps[2]!]){
+    await press('[data-step-pick="'+step.id+'"]');
+    expect(await focused()).toBe('step:'+step.id);
+   }
+   await press('[data-flow-pick=""]');
+   expect(await focused()).toBe('flow:');
+   expect(tab.errors).toEqual([]);
+  }finally{await browser.close();}
+ },60_000);
 });
