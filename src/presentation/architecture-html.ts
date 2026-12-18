@@ -200,7 +200,7 @@ function buildRuntimeView(doc:Document,visual:Visual,layout:ArchLayout,showLegen
    title:visual.title??visual.question,takeaway:visual.takeaway??'',showLegend,
    omissions:[...(visual.omissions??[]),...(staged?['Maturity stages are not drawn in this PowerPoint.']:[]),...(filters.some(option=>option.kind==='evidence'&&option.count>0)?['Evidence states are not drawn in this PowerPoint.']:[])],
    summaries:(visual.nodes??[]).flatMap(n=>n.summary?[{id:n.id,label:n.label,summary:n.summary}]:[]),
-   feedback:(visual.feedback??[]).map(c=>`${FEEDBACK_LABEL[c.kind]}: ${[c.text,c.detail].filter(Boolean).join(' ')}${c.scope?.length?' ('+c.scope.map(scopeName).join('; ')+')':''}`)
+   feedback:(visual.feedback??[]).map(c=>({text:`${FEEDBACK_LABEL[c.kind]}: ${[c.text,c.detail].filter(Boolean).join(' ')}`,scope:(c.scope??[]).map(id=>({id,name:scopeName(id)}))}))
   })
  };
 }
@@ -593,7 +593,10 @@ const RUNTIME_SCRIPT=`(function(){
     for(const id of boxes.flatMap(zonesOf))emptied.delete(id);
     const summaries=model.summaries.filter(s=>!nodeHidden(view,s.id));
     const marks=model.feedback?.marks.filter(m=>m.on==='node'?!nodeHidden(view,m.target):routeIds.has(m.target));
-    return Object.assign({},model,marks?{feedback:{marks,notes:model.feedback.notes}}:{},{summaries,boxes,routes:model.routes.filter(r=>routeIds.has(r.id)),zones:model.zones.filter(z=>!emptied.has(z.id))});
+    // a feedback item stays in the notes while something it is about is shown, and then names only what is shown
+    const shown=item=>view.nodes[item.id]?!nodeHidden(view,item.id):routeIds.has(item.id);
+    const notes=model.feedback?.notes.filter(note=>!note.scope.length||note.scope.some(shown)).map(note=>Object.assign({},note,{scope:note.scope.filter(shown)}));
+    return Object.assign({},model,marks?{feedback:{marks,notes}}:{},{summaries,boxes,routes:model.routes.filter(r=>routeIds.has(r.id)),zones:model.zones.filter(z=>!emptied.has(z.id))});
   }
   function downloadSvg(){
     const text=exportSvgElement();

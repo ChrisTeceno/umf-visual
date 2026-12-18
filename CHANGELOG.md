@@ -3,7 +3,7 @@
 Releases are tagged `vX.Y.Z` and published as a GitHub Release (tarball + `SHA256SUMS`). The package is not on npm yet.
 
 ## Unreleased
-- `flow/architecture` draws feedback: a small triangle (risk) or circle (open question) on each box and line in scope, with legend entries. The interactive page lists every feedback item, highlights the scope of the one picked, and shows a box's or line's feedback with its details. The PowerPoint download carries the marks, and the text in its speaker notes.
+- `flow/architecture` draws feedback: a small triangle (risk) or circle (open question) on each box and line in scope, with legend entries. The interactive page lists every feedback item, highlights the scope of the one picked, and shows a box's or line's feedback with its details. The PowerPoint download carries the marks, and the text in its speaker notes, without the feedback about boxes and lines that a maturity or evidence filter hides.
 - Started `umf.visual` 1.8.0 (1.7.0 is frozen as `spec/extensions/visual/1.7.0`; `./schema/1.8.0` and `./manifest/1.8.0` are exported).
 - Added an optional root `feedback[]` to `umf.visual` 1.8.0: risks and open questions with an id, a kind, a text, an optional detail, and an optional scope of boxes and lines. Presentations that do not draw it list `/feedback` in their omissions. Under 1.7.0 and earlier the field is kept as unknown content, as before.
 - Added opt-in `umf.visual` 1.7.0 with document-declared architecture `evidenceStates` and per-node `evidenceState`. Marks appear on the SVG and HTML canvas and in SVG and PNG downloads. The maturity menu counts and filters evidence states, and the PowerPoint download reports the marks as omitted. The 1.6.0 schema and manifest are frozen.

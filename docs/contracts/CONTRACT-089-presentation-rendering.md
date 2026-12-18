@@ -976,8 +976,9 @@ returns to the step.
 Feedback (1.8.0) is listed in the details: all of it in the overview (the detail strip
 in inline mode), and the feedback about the selected component or line with it. Picking one
 shows its `detail` and `scope`, highlights the scope, and scrolls to it. The PowerPoint
-download draws the same marks and legend entries and puts the text of every feedback item in
-its speaker notes.
+download draws the same marks and legend entries and puts the text of the feedback items in
+its speaker notes. A maturity or evidence filter leaves out the notes of an item whose scope it
+hides entirely, and an item it hides in part names only what is shown.
 In both modes a click, tap, or Enter on a line selects it, and the details show its
 label, ends, `summary`, `why`, `statusLabel`, `attributes[]`, `artifacts[]`, and links.
 Lines are not tab stops: from a focused component the arrow keys move along its visible

@@ -15,8 +15,10 @@ export interface ArchitecturePptxPayload {
  routes:{id:string;dashed:boolean;planned:boolean;forbidden:boolean;directed:boolean;bidirectional:boolean;primary:boolean;muted:boolean;points:[number,number][];hops:[number,number][];label?:{text:string;x:number;y:number;w:number;h:number}}[];
  legend:{key:string;kind:string;label:string;x:number;y:number}[];
  /** Present only when the document has feedback: the marks on boxes and lines, and the text for the notes. */
- feedback?:{marks:{on:'node'|'edge';target:string;kind:'risk'|'question';x:number;y:number;r:number}[];notes:string[]};
+ feedback?:{marks:{on:'node'|'edge';target:string;kind:'risk'|'question';x:number;y:number;r:number}[];notes:ArchitecturePptxNote[]};
 }
+/** One feedback item for the notes: its words, and the boxes and lines it is about, so a filter can leave out what it hides. */
+export interface ArchitecturePptxNote {text:string;scope:{id:string;name:string}[]}
 export interface ArchitecturePptxPart {
  id?:string;x:number;y:number;w:number;h:number;dashed:boolean;focus:boolean;
  labelLines:string[];detailLines:string[];itemLines:string[];
@@ -24,7 +26,7 @@ export interface ArchitecturePptxPart {
 export interface ArchitecturePptxModel extends ArchitecturePptxPayload {theme:'light'|'dark'}
 
 /** Geometry and copy the download action needs. Colors are applied later from the active theme. */
-export function architecturePptxPayload(layout:ArchLayout,view:{title:string;takeaway?:string;omissions:string[];summaries:{id:string;label:string;summary:string}[];showLegend:boolean;feedback?:string[]}):ArchitecturePptxPayload {
+export function architecturePptxPayload(layout:ArchLayout,view:{title:string;takeaway?:string;omissions:string[];summaries:{id:string;label:string;summary:string}[];showLegend:boolean;feedback?:ArchitecturePptxNote[]}):ArchitecturePptxPayload {
  const compact=layout.compact;
  const lineStep=compact?13:17;
  const height=view.showLegend?layout.height:Math.ceil(layout.legend.y+(compact?4:8));
@@ -256,7 +258,7 @@ export function buildArchitecturePptx(model:ArchitecturePptxModel):Uint8Array {
   +'<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>'
   +'<p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>'
   +shapes.join('')+'</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>';
- const noteLines=['Omissions',...(model.omissions?.length?model.omissions:['None']),'','Node summaries',...(model.summaries?.length?model.summaries.map(s=>s.label+': '+s.summary):['None']),...(model.feedback?['','Feedback',...model.feedback.notes]:[])];
+ const noteLines=['Omissions',...(model.omissions?.length?model.omissions:['None']),'','Node summaries',...(model.summaries?.length?model.summaries.map(s=>s.label+': '+s.summary):['None']),...(model.feedback?['','Feedback',...model.feedback.notes.map(note=>note.text+(note.scope.length?' ('+note.scope.map(item=>item.name).join('; ')+')':''))]:[])];
  const noteBody=noteLines.map(line=>'<a:p><a:pPr/><a:r><a:rPr lang="en-US" sz="1200" dirty="0"><a:latin typeface="Arial"/><a:solidFill><a:srgbClr val="1F2328"/></a:solidFill></a:rPr><a:t xml:space="preserve">'+esc(line)+'</a:t></a:r></a:p>').join('');
  const notes='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
   +'<p:notes xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree>'

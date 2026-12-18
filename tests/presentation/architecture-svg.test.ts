@@ -1560,6 +1560,24 @@ describe('architecture PPTX download',()=>{
     expect(filtered).toContain('feedback:risk:store');expect(filtered).not.toContain('feedback:question:bare');
    }finally{await browser.close();}
   },30_000);
+  it('leaves the feedback about what an evidence filter hides out of the PowerPoint notes',async()=>{
+   const page=renderArchitectureHtml(doc({...base,
+    evidenceStates:[{id:'live',label:'Live',mark:'Live'},{id:'idea',label:'Idea',mark:'Idea'}],
+    nodes:(base.nodes??[]).map(n=>({...n,evidenceState:n.id==='audit'?'idea':'live'})),
+    feedback:[{id:'slow-log',kind:'risk',text:'The log is slow',scope:['audit']},{id:'log-reader',kind:'question',text:'Who reads the log?',scope:['audit','store']},{id:'owner',kind:'question',text:'Who owns this?'}]}),{mode:'standalone'});
+   expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+   const browser=await chromium.launch({headless:true});
+   try{
+    const tab=await browser.newPage({acceptDownloads:true});
+    await tab.setContent(page.html,{waitUntil:'load'});
+    await tab.locator('[data-evidence-stage="idea"]').evaluate(input=>(input as HTMLInputElement).click());
+    await tab.locator('#arch-download > summary').click();
+    const [deck]=await Promise.all([tab.waitForEvent('download'),tab.locator('#arch-download-pptx').click()]);
+    const notes=partText(inspectZip(new Uint8Array(readFileSync(await deck.path()))),'ppt/notesSlides/notesSlide1.xml');
+    expect(notes).not.toContain('The log is slow');expect(notes).not.toContain('Audit log');
+    for(const text of ['Open question: Who reads the log? (Order store)','Open question: Who owns this?'])expect(notes).toContain('>'+text+'</a:t>');
+   }finally{await browser.close();}
+  },30_000);
  });
  it('writes the active view as a stored pptx with a shape for every visible zone and node',()=>{
   const page=renderArchitectureHtml(telemetry(),{mode:'standalone'});
