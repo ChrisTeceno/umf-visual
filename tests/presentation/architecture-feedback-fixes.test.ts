@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Follow-up to the owner review of #41: each test fails on `b80f9c9` without the fix named in its title.
+import {describe,expect,it} from 'bun:test';
+import {createVisualDocument,type Visual} from '../../src/extensions/visual';
+import {buildArchitecturePptx,renderArchitectureHtml,renderArchitectureSvg,type ArchLayout,type ArchitecturePptxModel} from '../../src/presentation';
+import {inspectZip,partText} from '../../src/adapters/powerpoint/zip.js';
+
+const draw=(visual:Visual)=>{const r=renderArchitectureSvg(createVisualDocument(visual,'test:marks','1.8.0'),{});expect(r.ok).toBe(true);if(!r.ok)throw new Error(JSON.stringify(r.diagnostics));return r;};
+const embeddedViews=(html:string)=>{
+ const marker='window.__UMF_ARCH_VIEWS__=',start=html.indexOf(marker)+marker.length;
+ return JSON.parse(html.slice(start,html.indexOf(';\n',start))) as {pptx:Omit<ArchitecturePptxModel,'theme'>}[];
+};
+const slideOf=(visual:Visual)=>{
+ const page=renderArchitectureHtml(createVisualDocument(visual,'test:marks','1.8.0'),{mode:'standalone'});expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+ const model:ArchitecturePptxModel={...embeddedViews(page.html)[0]!.pptx,theme:'light'};
+ return {model,slide:partText(inspectZip(buildArchitecturePptx(model)),'ppt/slides/slide1.xml')};
+};
+
+/** A risk and a question about one line, which has no label. */
+const both=(line:string):Visual['feedback']=>[{id:'slow',kind:'risk',text:'Slow',scope:[line]},{id:'owner',kind:'question',text:'Who owns it?',scope:[line]}];
+/** Two boxes in one zone, joined by one line. */
+const two:Visual={id:'two',kind:'flow',form:'architecture',question:'Does the cart call the shop?',
+ groups:[{id:'z',label:'Zone',role:'zone',tier:1}],nodes:[{id:'web',label:'Web shop',group:'z'},{id:'cart',label:'Cart',group:'z'}],
+ edges:[{id:'wc',from:'web',to:'cart'}],feedback:both('wc')};
+/** The shop of the feedback tests, with an unlabeled line from `web` to `cart` inside the front zone. */
+const shop:Visual={id:'shop',kind:'flow',form:'architecture',question:'Where does an order go?',
+ groups:[{id:'front',label:'Front',role:'zone',tier:1},{id:'back',label:'Back',role:'zone',tier:2}],
+ nodes:[{id:'web',label:'Web shop',group:'front'},{id:'cart',label:'Cart',group:'front'},{id:'store',label:'Order store',group:'back'},{id:'audit',label:'Audit log',group:'back'}],
+ edges:[{id:'save',from:'web',to:'store',label:'saves order'},{id:'wc',from:'web',to:'cart'},{id:'bare',from:'cart',to:'audit'}],
+ feedback:[...both('wc')!,{id:'slow-save',kind:'risk',text:'Slow writes',scope:['save']},{id:'who',kind:'question',text:'Who reads it?',scope:['bare']}]};
+
+type Square={x0:number;y0:number;x1:number;y1:number};
+const meets=(a:Square,b:Square)=>a.x0<b.x1&&b.x0<a.x1&&a.y0<b.y1&&b.y0<a.y1;
+const square=(x:number,y:number,r:number):Square=>({x0:x-r+1,y0:y-r+1,x1:x+r-1,y1:y+r-1});
+/** No mark lies on another, none lies on a box, and none touches the last 12 px of the line it is about, where its arrowhead is. */
+function expectApart(layout:ArchLayout){
+ const marks=layout.feedbackMarks;
+ for(const [i,m] of marks.entries()){
+  const at=square(m.x,m.y,m.r);
+  for(const other of marks.slice(i+1))expect(meets(at,square(other.x,other.y,other.r)),m.kind+' on '+m.target+' meets '+other.kind+' on '+other.target).toBe(false);
+  for(const b of layout.boxes)if(b.id!==m.target)expect(meets(at,{x0:b.x,y0:b.y,x1:b.x+b.w,y1:b.y+b.h}),m.kind+' on '+m.target+' meets box '+b.id).toBe(false);
+  const route=layout.routes.find(o=>o.id===m.target);
+  if(route&&route.directed){
+   // the arrowhead is 10 px long and 4.5 px either side of the line, drawn with a 1 px stroke; the routes are orthogonal
+   const a=route.points.at(-2)!,b=route.points.at(-1)!,across=a[1]===b[1]?[0.5,5.5]:[5.5,0.5],tail=a[1]===b[1]?[b[0]-Math.sign(b[0]-a[0])*11,b[1]]:[b[0],b[1]-Math.sign(b[1]-a[1])*11];
+   expect(meets(at,{x0:Math.min(tail[0]!,b[0])-across[0]!,y0:Math.min(tail[1]!,b[1])-across[1]!,x1:Math.max(tail[0]!,b[0])+across[0]!,y1:Math.max(tail[1]!,b[1])+across[1]!}),m.kind+' on '+m.target+' covers the arrowhead').toBe(false);
+  }
+ }
+}
+
+describe('feedback marks: owner review of #41',()=>{
+ it('draws a risk and a question about one short unlabeled line apart, in the SVG',()=>{
+  for(const visual of [two,shop]){
+   const {svg,layout}=draw(visual);
+   const on=layout.feedbackMarks.filter(m=>m.target==='wc');
+   expect(on.map(m=>m.kind)).toEqual(['risk','question']);
+   expect(new Set(on.map(m=>m.x+','+m.y)).size).toBe(2);
+   expectApart(layout);
+   expect(layout.warnings).toEqual([]);
+   // both marks are in the drawing, each where the layout put it
+   const groups=svg.match(/<g class="uxb-feedback" data-kind="(?:risk|question)".*?<\/g>/g)!;
+   expect(groups.length).toBe(layout.feedbackMarks.length);
+   // a risk is a triangle whose apex is `r` above its centre, a question a circle at its centre
+   const centres=groups.map(g=>{const q=/<circle cx="([\d.]+)" cy="([\d.]+)"/.exec(g),t=/<polygon points="([\d.]+),([\d.]+) /.exec(g);return q?[g.match(/data-kind="(\w+)"/)![1],+q[1]!,+q[2]!]:[g.match(/data-kind="(\w+)"/)![1],+t![1]!,+t![2]!+10];});
+   for(const m of on)expect(centres).toContainEqual([m.kind,m.x,m.y]);
+  }
+ });
+ it('puts a risk and a question about one short unlabeled line apart in the PowerPoint',()=>{
+  for(const visual of [two,shop]){
+   const {model,slide}=slideOf(visual);
+   const shapes=['risk','question'].map(kind=>{
+    const block=slide.match(new RegExp('<p:sp>(?:(?!</p:sp>).)*?name="feedback:'+kind+':wc"(?:(?!</p:sp>).)*</p:sp>'))![0];
+    const [x,y]=/<a:off x="(-?\d+)" y="(-?\d+)"/.exec(block)!.slice(1).map(Number) as [number,number],[w,h]=/<a:ext cx="(\d+)" cy="(\d+)"/.exec(block)!.slice(1).map(Number) as [number,number];
+    return {x0:x,y0:y,x1:x+w,y1:y+h};
+   });
+   expect(meets(shapes[0]!,shapes[1]!)).toBe(false);
+   const marks=model.feedback!.marks.filter(m=>m.target==='wc');
+   expect(new Set(marks.map(m=>m.x+','+m.y)).size).toBe(2);
+  }
+ });
+});

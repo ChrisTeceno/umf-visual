@@ -942,7 +942,7 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
   const headers=zoneOut.map(z=>rect(z.header.x,z.y+2,z.header.w,(z.header.lines.length)*(compact?14:18)));
   for(const t of feedbackTargets){
    const box=t.on==='node'?boxes.find(b=>b.id===t.target)!:undefined,route=t.on==='edge'?routes.find(o=>o.id===t.target)!:undefined;
-   const spots:ArchPoint[]=[];
+   const spots:ArchPoint[]=[],beside:ArchPoint[]=[];
    if(box)for(const at of [r+4,3*r+6,box.w-r-4,box.w-3*r-6])spots.push([box.x+at,box.y+box.h]);
    if(route){
     const l=route.label;
@@ -952,6 +952,12 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
     for(const[a,b]of segs(route)){const len=Math.hypot(b[0]-a[0],b[1]-a[1]);for(let d=r+12;d<=len-r-12;d+=6)along.push([a[0]+(b[0]-a[0])*d/len,a[1]+(b[1]-a[1])*d/len]);}
     spots.push(...along.sort((p,q)=>Math.hypot(p[0]-mid[0],p[1]-mid[1])-Math.hypot(q[0]-mid[0],q[1]-mid[1])));
     if(!spots.length)spots.push(mid);
+    // a short line has no room along it for a second mark: beside it, on either side and as near as it will go, is where a mark stays clear of the line and its arrowhead
+    for(const[a,b]of segs(route)){
+     const len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+     if(len)for(const k of [1,2,3])for(const side of [-1,1])beside.push([(a[0]+b[0])/2-side*k*(2*r+2)*(b[1]-a[1])/len,(a[1]+b[1])/2+side*k*(2*r+2)*(b[0]-a[0])/len]);
+    }
+    beside.sort((p,q)=>Math.hypot(p[0]-mid[0],p[1]-mid[1])-Math.hypot(q[0]-mid[0],q[1]-mid[1]));
    }
    const others=[...feedbackMarks.map(m=>around(m.x,m.y)),...headers,...routes.flatMap(o=>o.label?[rect(o.label.x-o.label.w/2,o.label.y-o.label.h/2,o.label.w,o.label.h)]:[])];
    const free=([x,y]:ArchPoint)=>{
@@ -959,7 +965,17 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
     return at.x0>=0&&at.x1<=W&&!others.some(o=>hit(at,o,0))&&!boxes.some(b=>b!==box&&hit(at,rect(b.x,b.y,b.w,b.h),0))
      &&!routes.some(o=>o!==route&&segs(o).some(([a,b])=>segHit(at,a,b,0)));
    };
-   const[x,y]=spots.find(free)??spots.find(p=>!feedbackMarks.some(m=>hit(around(p[0],p[1],-1),around(m.x,m.y),0)))??spots[0]!;
+   // a mark never lies on another: with no clear spot, the nearest one that is off the other marks, and a warning
+   const apart=([x,y]:ArchPoint)=>{
+    const at=around(x,y,-1);
+    return at.x0>=0&&at.x1<=W&&at.y0>=0&&at.y1<=height&&!feedbackMarks.some(m=>hit(at,around(m.x,m.y),0));
+   };
+   let spot=spots.find(free)??beside.find(free);
+   if(!spot){
+    spot=[...spots,...beside].find(apart);
+    warnings.push('Feedback mark on '+JSON.stringify(t.target)+' could not clear every box and line');
+   }
+   const[x,y]=spot??spots[0]!;
    feedbackMarks.push({...t,x,y,r});
   }
  }
