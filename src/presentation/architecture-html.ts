@@ -189,7 +189,7 @@ function buildRuntimeView(doc:Document,visual:Visual,layout:ArchLayout,showLegen
  }else if(visual.steps?.length){
   flows.push({id:'walkthrough',title:'Walkthrough',goal:visual.takeaway??visual.question,steps:visual.steps});
  }
- const scopeName=(id:string)=>{const e=edges.find(item=>item.id===id);return e?(e.label?e.label+': ':'')+nodes[e.from]!.label+' → '+nodes[e.to]!.label:nodes[id]?.label??id;};
+ const scopeName=(id:string)=>{const e=edges.find(item=>item.id===id);return e?(e.label?e.label+': ':'')+lineEndsText(nodes,e):nodes[id]?.label??id;};
  const filters=filterOptions(Object.values(nodes),edges,visual.evidenceStates);
  const staged=Object.values(nodes).some(n=>n.maturity||n.parts?.some(p=>p.maturity))||edges.some(e=>e.maturity);
  return {

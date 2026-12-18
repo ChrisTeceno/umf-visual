@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 // Follow-up to the owner review of #41: each test fails on `b80f9c9` without the fix named in its title.
 import {describe,expect,it} from 'bun:test';
+import {chromium} from 'playwright';
 import {createVisualDocument,type Visual} from '../../src/extensions/visual';
 import {buildArchitecturePptx,renderArchitectureHtml,renderArchitectureSvg,type ArchLayout,type ArchitecturePptxModel} from '../../src/presentation';
 import {inspectZip,partText} from '../../src/adapters/powerpoint/zip.js';
@@ -89,4 +90,26 @@ describe('feedback marks: owner review of #41',()=>{
   expect(omissions.find(o=>o.sourcePath.endsWith('/feedback/0/detail'))!.reason).toContain('does not draw the detail');
   expect(svg).not.toContain('Every call waits');
  });
+ it('names a line in the PowerPoint notes as the page does: its direction, and the parts it joins',async()=>{
+  const lines:Visual={id:'lines',kind:'flow',form:'architecture',question:'Who talks to whom?',
+   groups:[{id:'z',label:'Zone',role:'zone',tier:1}],
+   nodes:[{id:'web',label:'Web shop',group:'z'},{id:'cart',label:'Cart',group:'z'},{id:'store',label:'Order store',group:'z',parts:[{id:'table',label:'Orders table'}]},{id:'audit',label:'Audit log',group:'z'}],
+   edges:[{id:'fill',from:'web',to:'cart',label:'adds item'},{id:'tie',from:'cart',to:'store',directed:false},{id:'sync',from:'store',to:'audit',bidirectional:true,label:'copies'},{id:'save',from:'web',to:'store#table'}],
+   feedback:[{id:'a',kind:'risk',text:'One',scope:['fill']},{id:'b',kind:'risk',text:'Two',scope:['tie']},{id:'c',kind:'risk',text:'Three',scope:['sync']},{id:'d',kind:'question',text:'Four',scope:['save']},{id:'e',kind:'question',text:'Five',scope:['store','cart']}]};
+  const {model}=slideOf(lines);
+  expect(model.feedback!.notes.map(n=>n.scope.map(s=>s.name))).toEqual([
+   ['adds item: Web shop → Cart'],['Cart – Order store'],['copies: Order store ↔ Audit log'],['Web shop → Order store › Orders table'],['Order store','Cart']]);
+  // the line inspector of the page writes the same ends
+  const page=renderArchitectureHtml(createVisualDocument(lines,'test:lines','1.8.0'),{mode:'standalone'});expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+  const browser=await chromium.launch({headless:true});
+  try{
+   const tab=await browser.newPage();
+   await tab.setContent(page.html,{waitUntil:'load'});
+   for(const [id,ends] of [['fill','Web shop → Cart'],['tie','Cart – Order store'],['sync','Order store ↔ Audit log'],['save','Web shop → Order store › Orders table']] as const){
+    await tab.locator('.arch-view.is-active .uxb-edge-hit[data-id="'+id+'"]').dispatchEvent('click');
+    expect(await tab.locator('#arch-inspector').innerText()).toContain(ends);
+    expect(model.feedback!.notes.some(n=>n.scope.some(s=>s.name.endsWith(ends)))).toBe(true);
+   }
+  }finally{await browser.close();}
+ },30_000);
 });
