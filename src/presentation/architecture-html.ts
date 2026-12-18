@@ -418,6 +418,7 @@ body.arch-standalone #arch-clear{order:-1}
 .arch-detail-text{color:var(--arch-muted);line-height:1.4}
 .arch-detail-text strong{color:var(--arch-fg)}
 .arch-flows{background:var(--arch-card);border:1px solid var(--arch-border);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.arch-flows[hidden]{display:none}
 .arch-flow-tabs{display:flex;flex-wrap:wrap;gap:6px}
 .arch-flow-btn{appearance:none;text-align:left;background:var(--arch-surface);border:1px solid var(--arch-border);color:var(--arch-fg);border-radius:8px;padding:6px 10px;font-size:12px;font-weight:500;cursor:pointer}
 .arch-flow-btn.is-active{border-color:var(--arch-primary);background:var(--arch-card);color:var(--arch-primary)}

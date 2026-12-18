@@ -8,6 +8,7 @@ import {getVisual} from '../../src/extensions/visual';
 import {renderArchitectureHtml} from '../../src/presentation';
 
 const aiqInt=()=>JSON.parse(readFileSync('fixtures/visual/architecture/aiq-studio-internals.json','utf8')) as Document;
+const portal=()=>JSON.parse(readFileSync('fixtures/visual/architecture/portal-platform.json','utf8')) as Document;
 const aiqEco=()=>JSON.parse(readFileSync('fixtures/visual/architecture/aiq-studio-ecosystem.json','utf8')) as Document;
 const standalone=(doc:Document)=>{const page=renderArchitectureHtml(doc,{mode:'standalone'});expect(page.ok).toBe(true);if(!page.ok)throw new Error(JSON.stringify(page.diagnostics));return page.html;};
 /** A page in a fresh window; `tab.errors` lists what the page threw or logged as an error. */
@@ -96,6 +97,17 @@ describe('architecture page: owner review of #40',()=>{
    await press('[data-flow-pick=""]');
    expect(await focused()).toBe('flow:');
    expect(tab.errors).toEqual([]);
+  }finally{await browser.close();}
+ },60_000);
+ it('draws no empty walkthrough box above a drawing that has no flows',async()=>{
+  const browser=await chromium.launch({headless:true});
+  try{
+   for(const [width,height] of [[1440,900],[390,800]] as const){
+    const plain=await openAt(browser,standalone(portal()),'',width,height),walk=await openAt(browser,standalone(aiqInt()),'?view=aiq-studio-internals',width,height);
+    expect(await plain.locator('#arch-flows').evaluate(el=>[el.hasAttribute('hidden'),getComputedStyle(el).display,el.getBoundingClientRect().height])).toEqual([true,'none',0]);
+    expect(await walk.locator('#arch-flows').evaluate(el=>[el.hasAttribute('hidden'),getComputedStyle(el).display!=='none'])).toEqual([false,true]);
+    expect(plain.errors).toEqual([]);
+   }
   }finally{await browser.close();}
  },60_000);
 });
