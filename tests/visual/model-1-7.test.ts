@@ -18,7 +18,6 @@ test('1.6.0 stays frozen as released',()=>{
  expect(frozen.$id).toBe('urn:umf:visual:1.6.0');expect(manifest.version).toBe('1.6.0');expect(manifest.schema).toEqual(frozen);
  expect(hash('spec/extensions/visual/1.6.0/schema.json')).toBe('211ee4c42877825185c243692ef1da3a865377ba60bb1f32f86e8c6efbaaface');
  expect(hash('spec/extensions/visual/1.6.0/package.json')).toBe('6804468fd54ef1d2af0ca04ca53a77d3c633bef04230622fc644a72002cc2494');
- expect(hash('src/extensions/visual/legacy-1-6.ts')).toBe('5fc82ef596f0e4bc36e2da76051112bfc656f9c65994604ebed6a6f25684f5d7');
 });
 
 test('a 1.6.0 architecture document upgrades to 1.7.0 unchanged',()=>{

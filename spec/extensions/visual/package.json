@@ -170,6 +170,13 @@
       },
       "layout": {
         "$ref": "#/$defs/layout"
+      },
+      "evidenceStates": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/evidenceState"
+        },
+        "description": "Document-local evidence states in filter order for flow/architecture."
       }
     },
     "$defs": {
@@ -496,6 +503,10 @@
             },
             "minItems": 1,
             "description": "Sources that ground this component."
+          },
+          "evidenceState": {
+            "$ref": "#/$defs/id",
+            "description": "Reference to a declared evidence state in this architecture document."
           }
         }
       },
@@ -1799,10 +1810,33 @@
             }
           }
         ]
+      },
+      "evidenceState": {
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "mark"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mark": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8,
+            "description": "Short text displayed on each node that uses this state."
+          }
+        }
       }
     }
   },
-  "semantics": "CONTRACT-083 plus explicit renderer-neutral 1.2 shape, port, identification, and layout vocabulary and the 1.4 process role and document/multiple-documents shapes. Process names a depicted process/activity in a diagram; it does not assert an operating-system process or executable behavior. Document shapes identify diagram notation; multiple-documents does not assert quantity, cardinality, or a minimum count. Shapes and roles are independent; geometry and renderer styling remain independent. Layout order is declarative; it is validated against direct children and does not add coordinates, colors, or renderer styles. Port identifiers are node-local and are not inferred from entity field keys. 1.5 adds the architecture flow form (every node in a zone group, root groups are tiers, no node-count cap) and an optional node provider (azure, databricks, custom, external, user) naming who supplies the component; an edge with emphasis focus is the primary path. 1.7 adds root feedback: risks and open questions whose optional scope names existing boxes and lines.",
+  "semantics": "CONTRACT-083 plus explicit renderer-neutral 1.2 shape, port, identification, and layout vocabulary and the 1.4 process role and document/multiple-documents shapes. Process names a depicted process/activity in a diagram; it does not assert an operating-system process or executable behavior. Document shapes identify diagram notation; multiple-documents does not assert quantity, cardinality, or a minimum count. Shapes and roles are independent; geometry and renderer styling remain independent. Layout order is declarative; it is validated against direct children and does not add coordinates, colors, or renderer styles. Port identifiers are node-local and are not inferred from entity field keys. 1.5 adds the architecture flow form (every node in a zone group, root groups are tiers, no node-count cap) and an optional node provider (azure, databricks, custom, external, user) naming who supplies the component; an edge with emphasis focus is the primary path. 1.7 adds document-local evidence state declarations and node references for flow/architecture, and root feedback: risks and open questions whose optional scope names existing boxes and lines.",
   "scopes": [
     "document"
   ],
@@ -1814,11 +1848,12 @@
     ],
     "native": {
       "system": "UMF-authored visual vocabulary",
-      "version": "1.5.0",
-      "subset": "Versioned declarations in UMF JSON/YAML; 1.4 adds a renderer-neutral process diagram role while preserving 1.3 layout, shape, port and note vocabulary; 1.5 adds the architecture form and node provider; 1.7 adds root feedback; no renderer, layout engine or Mermaid compatibility claimed"
+      "version": "1.7.0",
+      "subset": "Versioned declarations in UMF JSON/YAML; 1.4 adds a renderer-neutral process diagram role while preserving 1.3 layout, shape, port and note vocabulary; 1.7 adds architecture evidence states and root feedback; no renderer, layout engine or Mermaid compatibility claimed"
     },
     "evidence": [
-      "tests/visual/vocabulary.test.ts"
+      "tests/visual/vocabulary.test.ts",
+      "tests/presentation/architecture-evidence.test.ts"
     ]
   }
 }

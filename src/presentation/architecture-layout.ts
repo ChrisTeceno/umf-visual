@@ -24,7 +24,7 @@ export interface ArchPartLayout {
 export interface ArchBox {
  id:string;index:number;zone:string;band:number;x:number;y:number;w:number;h:number;
  nameLines:string[];detailLines:string[];parts:ArchPartLayout[];
- /** Extra space above the text, kept clear for the maturity chip. */
+ /** Extra space above the text, kept clear for node chips. */
  inset:number;
  provider?:ArchProvider;dashed:boolean;node:VisualNode;
 }
@@ -579,9 +579,10 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
    const w=m.box.w-(compact?20:28);
    m.box.nameLines=wrapText(m.box.node.label,w,nameWidth);
    m.box.detailLines=m.box.node.detail?wrapText(m.box.node.detail,w,detailWidth):[];
-   // the maturity chip sits in the top right corner, so a staged box starts its text below it
+   // Maturity and evidence chips occupy separate rows in the top right corner.
    const staged=resolveArchitectureMaturity({maturity:m.box.node.maturity,status:m.box.node.status,statusLabel:m.box.node.statusLabel,role:'node'});
    m.box.inset=staged?(compact?7:5):0;
+   if(m.box.node.evidenceState)m.box.inset+=staged?(compact?14:16):(compact?7:5);
    const headerPad=(compact?10:16)+m.box.inset;
    const headerBlock=headerPad+M.lineName*m.box.nameLines.length+M.lineDetail*m.box.detailLines.length+(compact?6:10);
    if(m.box.node.parts?.length){

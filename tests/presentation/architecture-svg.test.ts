@@ -1142,6 +1142,29 @@ describe('architecture SVG',()=>{
     }
    }finally{await browser.close();}
   },60_000);
+  it('does not shorten the page while the details change under a pointer',async()=>{
+   const browser=await chromium.launch({headless:true});
+   try{
+    const tab=await (await browser.newContext({viewport:{width:1024,height:768}})).newPage();
+    // a browser that lays the page out when the details panel is scrolled to the top scrolls the page if the panel is shorter just then
+    await tab.setContent(html(),{waitUntil:'load'});
+    await tab.evaluate(()=>{
+     const own=Object.getOwnPropertyDescriptor(Element.prototype,'scrollTop')!;
+     (window as unknown as {heights:number[]}).heights=[];
+     Object.defineProperty(Element.prototype,'scrollTop',{...own,set(value:number){(window as unknown as {heights:number[]}).heights.push(document.documentElement.scrollHeight);own.set!.call(this,value);}});
+    });
+    const whole=await tab.evaluate(()=>document.documentElement.scrollHeight);
+    for(const id of ['b10','b11','b20']){
+     const at=await tab.locator(box(id)).boundingBox();
+     await tab.mouse.move(at!.x+at!.width/2,at!.y+at!.height/2);
+     await tab.mouse.move(2,2);
+    }
+    const heights=await tab.evaluate(()=>(window as unknown as {heights:number[]}).heights);
+    expect(heights.length).toBeGreaterThan(0);
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(whole);
+    await tab.context().close();
+   }finally{await browser.close();}
+  },45_000);
   it('leaves the page where it is when the selected part can be seen already',async()=>{
    const browser=await chromium.launch({headless:true});
    try{
@@ -1159,6 +1182,74 @@ describe('architecture SVG',()=>{
    }finally{await browser.close();}
   },45_000);
  });
+ it('opens and selects on the inline widget without a page error',async()=>{
+  const page=renderArchitectureHtml(createVisualDocument({id:'inline-select',kind:'flow',form:'architecture',title:'Inline select',question:'Does the widget run?',
+   groups:[{id:'z',label:'Zone',role:'zone',tier:1}],
+   nodes:[{id:'a',label:'A',group:'z'},{id:'b',label:'B',group:'z'}],
+   edges:[{id:'ab',from:'a',to:'b',label:'sends'}]},'test:inline-select','1.6.0'),{mode:'inline'});
+  expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+  const browser=await chromium.launch({headless:true});
+  try{
+   for(const width of [1440,390]){
+    const tab=await (await browser.newContext({viewport:{width,height:800}})).newPage();
+    const errors:string[]=[];
+    tab.on('pageerror',error=>errors.push(error.message));
+    await tab.setContent(page.html,{waitUntil:'load'});
+    await tab.locator('.uxb-node[data-id="a"]').dispatchEvent('click');
+    await tab.locator('.uxb-edge-hit[data-id="ab"]').dispatchEvent('click');
+    expect([width,errors.join()].join(' ')).toBe(width+' ');
+    expect(await tab.locator('.uxb-edge.is-selected,.uxb-edge-hit.is-selected,.uxb-node.is-selected').count()).toBeGreaterThan(0);
+    await tab.context().close();
+   }
+  }finally{await browser.close();}
+ },45_000);
+ it('zooms the drawing on the gesture events of a desktop Safari pinch and does not let the page zoom',async()=>{
+  const page=renderArchitectureHtml(createVisualDocument({id:'gesture',kind:'flow',form:'architecture',title:'Gesture',question:'Does a pinch zoom?',
+   groups:[{id:'z',label:'Zone',role:'zone',tier:1}],
+   nodes:[{id:'a',label:'A',group:'z'},{id:'b',label:'B',group:'z'}],
+   edges:[{id:'ab',from:'a',to:'b',label:'sends'}]},'test:gesture','1.6.0'),{mode:'standalone'});
+  expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+  const browser=await chromium.launch({headless:true});
+  try{
+   const tab=await (await browser.newContext({viewport:{width:1440,height:900}})).newPage();
+   await tab.setContent(page.html,{waitUntil:'load'});
+   const at=await tab.locator('.arch-view.is-active .uxb-node[data-id="a"]').boundingBox();
+   const x=at!.x+at!.width/2,y=at!.y+at!.height/2;
+   // Chromium has no GestureEvent, and the page reads only its scale and position
+   const pinch=await tab.evaluate(([x,y])=>{
+    const card=document.querySelector('.arch-canvas-card')!,node=document.querySelector('.arch-view.is-active .uxb-node[data-id="a"]')!;
+    const send=(type:string,scale:number)=>{const event=Object.assign(new Event(type,{bubbles:true,cancelable:true}),{scale,clientX:x,clientY:y});card.dispatchEvent(event);return event.defaultPrevented;};
+    const before=node.getBoundingClientRect(),prevented=[send('gesturestart',1)];
+    for(const scale of [1.3,1.8,2.4])prevented.push(send('gesturechange',scale));
+    prevented.push(send('gestureend',2.4));
+    const after=node.getBoundingClientRect();
+    return {prevented,level:document.querySelector('.arch-zoom-level')!.textContent,grown:after.width/before.width};
+   },[x,y]);
+   expect(pinch.prevented).toEqual([true,true,true,true,true]);
+   expect(parseInt(pinch.level!)).toBeGreaterThan(200);
+   expect(pinch.grown).toBeGreaterThan(2);
+   await tab.context().close();
+  }finally{await browser.close();}
+ },45_000);
+ it('keeps the open maturity and evidence menu inside the window at every width',async()=>{
+  const page=renderArchitectureHtml(createVisualDocument({id:'menu-width',kind:'flow',form:'architecture',title:'Menu width',question:'Is the menu in view?',
+   evidenceStates:[{id:'verified',label:'Verified trace',mark:'Verified'},{id:'held',label:'Held for review',mark:'Held'}],
+   groups:[{id:'z',label:'Zone',role:'zone',tier:1}],
+   nodes:[{id:'a',label:'A',group:'z',maturity:'beta',evidenceState:'verified'},{id:'b',label:'B',group:'z',evidenceState:'held'}],
+   edges:[{id:'ab',from:'a',to:'b',label:'sends'}]},'test:menu-width','1.7.0'),{mode:'standalone'});
+  expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+  const browser=await chromium.launch({headless:true});
+  try{
+   for(const width of [390,720,800,900,1024,1200,1440]){
+    const tab=await (await browser.newContext({viewport:{width,height:800}})).newPage();
+    await tab.setContent(page.html,{waitUntil:'load'});
+    await tab.locator('#arch-maturity summary').click();
+    const edges=await tab.evaluate(()=>{const box=document.getElementById('arch-maturity-panel')!.getBoundingClientRect();return [Math.round(box.left),Math.round(box.right),innerWidth];});
+    expect([width,edges[0]!>=0,edges[1]!<=edges[2]!].join(' ')).toBe([width,true,true].join(' '));
+    await tab.context().close();
+   }
+  }finally{await browser.close();}
+ },45_000);
  it('filters maturity stages, opens source links, and compacts the canvas',async()=>{
   const ready=createVisualDocument({
    id:'maturity-links',kind:'flow',form:'architecture',title:'Maturity filter',question:'Which components are ready?',audience:'security',
