@@ -296,9 +296,9 @@ and gives each cited text one status:
 
 | Status | Meaning |
 |---|---|
-| `found` | A file or folder with that path exists at the commit. A trailing `:12`, `:12-20` or `#part` is ignored |
+| `found` | A file or folder with that path exists at the commit. A trailing `:12`, `:12-20` or `#part` is ignored, and so are `.` segments and doubled slashes (`src/./index.ts` is `src/index.ts`). A trailing slash needs a folder |
 | `missing` | The text reads as a repository path and nothing is there |
-| `not-checked` | The text does not read as one (free text, an address, an absolute path, a pattern, a bare name that is not at the top, or a first folder the repository does not have and no file extension); `reason` says which |
+| `not-checked` | The text does not read as one (free text, an address, an absolute path, a pattern such as `src/*.ts` or `src/[ab].ts` unless a file has exactly that name, a trailing slash on a file, a bare name that is not at the top, or a first folder the repository does not have and no file extension); `reason` says which |
 
 The result is advisory: `artifacts[]` is free text and a visual stays valid whatever it
 reports. The check reads local git objects only, starts no shell, does not fetch, and
