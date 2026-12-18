@@ -78,6 +78,8 @@ interface RuntimeView {
 const SIDE_PANEL_PX=1200;
 /** Size a box name reaches at the closest zoom of the standalone page, in pixels on screen. */
 const MAX_NAME_PX=28;
+/** Under this many pixels of drawing above the docked panel, a revealed part has no room, and the page scrolls the drawing up first. */
+const MIN_SLOT_PX=160;
 const MATURITY_CATALOG=ARCHITECTURE_MATURITY.map(id=>({id,label:MATURITY_MENU_LABEL[id]}));
 function runtimeLinks(links:VisualNode['links']|VisualEdge['links']):RuntimeLink[]|undefined {
  if(!links?.length)return;
@@ -756,6 +758,10 @@ const RUNTIME_SCRIPT=`(function(){
   function reveal(...els){
     if(!canvasCard)return;
     settlePanel();
+    // a zoomed card scrolls inside itself and clips what is above its top: low in the window it leaves only a sliver above the docked panel, so when no part is in it the card's top comes up, to show one there
+    const top=canvasCard.getBoundingClientRect().top,sliver=visibleArea();
+    const inSliver=el=>{const q=el.getBoundingClientRect(),x=(q.left+q.right)/2,y=(q.top+q.bottom)/2;return x>sliver.left&&x<sliver.right&&y>sliver.top&&y<sliver.bottom;};
+    if(zoom>1&&covered()>=0&&top>8&&sliver.floor-sliver.top<${MIN_SLOT_PX}&&!els.some(el=>el&&el.getClientRects().length&&inSliver(el)))window.scrollBy(0,top-8);
     const room=visibleArea(),shown=fitting(els.filter(el=>el&&el.getClientRects().length),room.right-room.left-24,room.floor-24);
     if(!shown.length)return;
     const shift=(start,end,lo,hi)=>{
@@ -1083,6 +1089,7 @@ const RUNTIME_SCRIPT=`(function(){
         activeInvariantId=activeInvariantId===id?null:id;
         clearSelection();activeFlowId=null;activeStepId=null;
         renderInvariants();renderFlows();applyHighlight();
+        if(activeInvariantId)reveal(...pickedParts());
       });
     });
   }
