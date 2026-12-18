@@ -451,8 +451,15 @@ const PPTX_CLICK=`const pptxBtn=document.getElementById('arch-download-pptx');
     document.body.appendChild(a);a.click();a.remove();
     setTimeout(function(){URL.revokeObjectURL(url);},1500);
   });`;
+/** The two ends of a line as one text, as the page and the PowerPoint notes both name it: `↔` for a line both ways, `→` for one way, `–` for a line that names no direction. A part is named after its box. The page script embeds this function, so it uses nothing outside itself. */
+function lineEndsText(nodes:Record<string,{label:string;partLabels:Record<string,string>}>,e:Pick<RuntimeEdge,'from'|'to'|'fromPart'|'toPart'|'directed'|'bidirectional'>):string {
+ const end=(id:string,part?:string)=>(nodes[id]?.label||id)+(part?' › '+(nodes[id]?.partLabels[part]||part):'');
+ return end(e.from,e.fromPart)+(e.bidirectional?' ↔ ':e.directed?' → ':' – ')+end(e.to,e.toPart);
+}
+
 const RUNTIME_SCRIPT=`(function(){
   /*__PPTX__*/
+  /*__LINE_ENDS__*/
   const VIEWS=window.__UMF_ARCH_VIEWS__||[];
   const MODE=window.__UMF_ARCH_MODE__||'standalone';
   const MATURITY=window.__UMF_ARCH_MATURITY__||[];
@@ -920,10 +927,7 @@ const RUNTIME_SCRIPT=`(function(){
   function moreText(item){
     return (item.attributes||[]).map(a=>'<div><strong>'+esc(a.label)+':</strong> '+esc(a.value)+'</div>').join('')+(item.artifacts?.length?pathChips(item.artifacts):'');
   }
-  function lineEnds(view,e){
-    const end=(id,part)=>(view.nodes[id]?.label||id)+(part?' › '+(view.nodes[id]?.partLabels[part]||part):'');
-    return end(e.from,e.fromPart)+(e.bidirectional?' ↔ ':e.directed?' → ':' – ')+end(e.to,e.toPart);
-  }
+  function lineEnds(view,e){return lineEndsText(view.nodes,e);}
   function lineButton(e,html){return '<button type="button" class="arch-line" data-edge-pick="'+esc(e.id)+'">'+html+'</button>';}
   function edgeBadge(e){return [e.maturity?stageLabel(e.maturity):'',e.statusLabel||e.status||'',e.forbidden?'not allowed':e.kind||''].filter(Boolean).join(' · ')||'line';}
   function zoneNote(zone){
@@ -970,8 +974,11 @@ const RUNTIME_SCRIPT=`(function(){
     const partLabel=(id,part)=>view.nodes[id]?.partLabels[part]||part;
     const endName=(id,part)=>(view.nodes[id]?.label||id)+(part?' › '+partLabel(id,part):'');
     const ownPart=(id,part)=>part?' ('+partLabel(id,part)+')':'';
-    const uses=n?visEdges.filter(e=>e.from===n.id&&!e.forbidden).map(e=>({target:endName(e.to,e.toPart)+ownPart(e.from,e.fromPart),label:e.label,implicit:e.implicit,edge:e})):[];
-    const usedBy=n?visEdges.filter(e=>e.to===n.id&&!e.forbidden).map(e=>({source:endName(e.from,e.fromPart)+ownPart(e.to,e.toPart),label:e.label,implicit:e.implicit,edge:e})):[];
+    // only a line with a direction is something a box uses or is used by; the others are connections, named by both ends as the line inspector does
+    const oneWay=e=>e.directed&&!e.bidirectional;
+    const uses=n?visEdges.filter(e=>e.from===n.id&&!e.forbidden&&oneWay(e)).map(e=>({target:endName(e.to,e.toPart)+ownPart(e.from,e.fromPart),label:e.label,implicit:e.implicit,edge:e})):[];
+    const usedBy=n?visEdges.filter(e=>e.to===n.id&&!e.forbidden&&oneWay(e)).map(e=>({source:endName(e.from,e.fromPart)+ownPart(e.to,e.toPart),label:e.label,implicit:e.implicit,edge:e})):[];
+    const joined=n?visEdges.filter(e=>(e.from===n.id||e.to===n.id)&&!e.forbidden&&!oneWay(e)):[];
     const forbidden=n?visEdges.filter(e=>(e.from===n.id||e.to===n.id)&&e.forbidden):[];
     const drillIndex=n?.drilldown?VIEWS.findIndex(v=>v.id===n.drilldown||v.docId===n.drilldown):-1;
     const linksHtml=n?linkChips(sourceLinks(n,visEdges)):'';
@@ -991,6 +998,7 @@ const RUNTIME_SCRIPT=`(function(){
         const relParts=[];
         if(uses.length)relParts.push('<strong>Uses:</strong> '+uses.map(u=>lineButton(u.edge,esc(u.target)+(u.implicit&&u.label?' ('+esc(u.label)+')':''))).join(', '));
         if(usedBy.length)relParts.push('<strong>Used by:</strong> '+usedBy.map(u=>lineButton(u.edge,esc(u.source))).join(', '));
+        if(joined.length)relParts.push('<strong>Connected:</strong> '+joined.map(e=>lineButton(e,esc(lineEnds(view,e))+(e.implicit&&e.label?' ('+esc(e.label)+')':''))).join(', '));
         if(forbidden.length)relParts.push('<strong>Forbidden:</strong> '+forbidden.map(f=>lineButton(f,esc(f.label||'no direct link'))).join(', '));
         detailStripEl.innerHTML='<strong>'+esc(n.label)+'</strong>'
           +(badge?' <span class="arch-badge">'+esc(badge)+'</span>':'')
@@ -1035,10 +1043,11 @@ const RUNTIME_SCRIPT=`(function(){
         for(const attr of (n.attributes||[])){
           html+='<div class="arch-facet"><div class="arch-facet-label">'+esc(attr.label)+'</div><p class="arch-facet-val">'+esc(attr.value)+'</p></div>';
         }
-        if(uses.length||usedBy.length||forbidden.length){
+        if(uses.length||usedBy.length||joined.length||forbidden.length){
           const lines=[];
           if(uses.length)lines.push('<strong>Uses:</strong> '+uses.map(u=>lineButton(u.edge,esc(u.target)+(u.label?' — '+esc(u.label):''))).join('; '));
           if(usedBy.length)lines.push('<strong>Used by:</strong> '+usedBy.map(u=>lineButton(u.edge,esc(u.source)+(u.label?' — '+esc(u.label):''))).join('; '));
+          if(joined.length)lines.push('<strong>Connected:</strong> '+joined.map(e=>lineButton(e,esc(lineEnds(view,e))+(e.label?' — '+esc(e.label):''))).join('; '));
           if(forbidden.length)lines.push('<strong>Prohibited:</strong> '+forbidden.map(f=>lineButton(f,esc(f.label||'no direct link'))).join('; '));
           html+='<div class="arch-facet"><div class="arch-facet-label">Connections</div><p class="arch-facet-val">'+lines.join('<br/>')+'</p></div>';
         }
@@ -1393,6 +1402,7 @@ export function renderArchitectureHtml(input:Document|Document[],options:Archite
 
  const script=RUNTIME_SCRIPT
   .replace('/*__PPTX__*/','const buildArchitecturePptx=('+buildArchitecturePptx.toString()+');')
+  .replace('/*__LINE_ENDS__*/','const lineEndsText=('+lineEndsText.toString()+');')
   .replace('/*__PPTX_CLICK__*/',PPTX_CLICK);
  const html=`<!DOCTYPE html>
 <html lang="en">

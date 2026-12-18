@@ -4,12 +4,17 @@ import {describe,expect,it} from 'bun:test';
 import {readFileSync} from 'node:fs';
 import {chromium,type Browser,type Page} from 'playwright';
 import type {Document} from '@umf/core';
-import {getVisual} from '../../src/extensions/visual';
+import {createVisualDocument,getVisual,type Visual} from '../../src/extensions/visual';
 import {renderArchitectureHtml} from '../../src/presentation';
 
 const aiqInt=()=>JSON.parse(readFileSync('fixtures/visual/architecture/aiq-studio-internals.json','utf8')) as Document;
 const portal=()=>JSON.parse(readFileSync('fixtures/visual/architecture/portal-platform.json','utf8')) as Document;
 const aiqEco=()=>JSON.parse(readFileSync('fixtures/visual/architecture/aiq-studio-ecosystem.json','utf8')) as Document;
+/** A line one way, a line with no direction, and a line both ways, each beside a box that has the others. */
+const lines:Visual={id:'lines',kind:'flow',form:'architecture',title:'Lines',question:'Who talks to whom?',
+ groups:[{id:'z',label:'Zone',role:'zone',tier:1}],
+ nodes:[{id:'web',label:'Web shop',group:'z'},{id:'cart',label:'Cart',group:'z'},{id:'store',label:'Order store',group:'z'},{id:'audit',label:'Audit log',group:'z'}],
+ edges:[{id:'fill',from:'web',to:'cart',label:'adds item'},{id:'tie',from:'cart',to:'store',directed:false},{id:'sync',from:'store',to:'audit',bidirectional:true}]};
 const standalone=(doc:Document)=>{const page=renderArchitectureHtml(doc,{mode:'standalone'});expect(page.ok).toBe(true);if(!page.ok)throw new Error(JSON.stringify(page.diagnostics));return page.html;};
 /** A page in a fresh window; `tab.errors` lists what the page threw or logged as an error. */
 async function open(browser:Browser,html:string,width:number,height:number,touch=false){
@@ -107,6 +112,30 @@ describe('architecture page: owner review of #40',()=>{
     expect(await plain.locator('#arch-flows').evaluate(el=>[el.hasAttribute('hidden'),getComputedStyle(el).display,el.getBoundingClientRect().height])).toEqual([true,'none',0]);
     expect(await walk.locator('#arch-flows').evaluate(el=>[el.hasAttribute('hidden'),getComputedStyle(el).display!=='none'])).toEqual([false,true]);
     expect(plain.errors).toEqual([]);
+   }
+  }finally{await browser.close();}
+ },60_000);
+ it('does not say a box uses another when the line between them names no direction',async()=>{
+  const doc=createVisualDocument(lines,'test:lines','1.6.0');
+  const browser=await chromium.launch({headless:true});
+  try{
+   for(const mode of ['standalone','inline'] as const){
+    const page=renderArchitectureHtml(doc,{mode});expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+    const tab=await open(browser,page.html,1440,900);
+    const read=async(id:string)=>{
+     await tab.locator('.arch-view.is-active .uxb-node[data-id="'+id+'"]').dispatchEvent('click');
+     return (await tab.locator(mode==='standalone'?'#arch-inspector':'#arch-detail-text').innerText()).replace(/\s+/g,' ');
+    };
+    const cart=await read('cart');
+    expect([mode,cart.includes('Used by: Web shop'),cart.includes('Uses:'),cart.includes('Connected: Cart – Order store')].join(' ')).toBe([mode,true,false,true].join(' '));
+    await tab.keyboard.press('Escape');
+    const store=await read('store');
+    expect([mode,store.includes('Uses:'),store.includes('Used by:'),store.includes('Cart – Order store'),store.includes('Order store ↔ Audit log')].join(' ')).toBe([mode,false,false,true,true].join(' '));
+    await tab.keyboard.press('Escape');
+    const web=await read('web');
+    expect([mode,web.includes('Uses: Cart'),web.includes('Connected:')].join(' ')).toBe([mode,true,false].join(' '));
+    expect(tab.errors).toEqual([]);
+    await tab.context().close();
    }
   }finally{await browser.close();}
  },60_000);
