@@ -37,18 +37,22 @@ function git(repository:string,args:string[]):Promise<{ok:boolean;out:string;err
  });
 }
 
-function classify(artifact:string,known:ReadonlySet<string>):Pick<SourcePathEntry,'status'|'path'|'reason'> {
- const tidy=(text:string)=>text.replace(/^(?:\.\/)+/,'').replace(/\/+$/,'');
+function classify(artifact:string,known:ReadonlySet<string>,folders:ReadonlySet<string>):Pick<SourcePathEntry,'status'|'path'|'reason'> {
+ // dot segments and doubled slashes read as the path without them; a leading `/` is kept, so that it still reads as not relative
+ const tidy=(text:string)=>(text.startsWith('/')?'/':'')+text.split('/').filter(part=>part&&part!=='.').join('/');
  const whole=tidy(artifact.trim());
  // `file.ts:12`, `file.ts:12-20` and `file.md#part` cite a place in a file
  const path=tidy(whole.replace(/#.*$/,'').replace(/(?::\d+(?:[-:]\d+)*)$/,''));
- for(const candidate of [whole,path])if(known.has(candidate))return {status:'found',path:candidate};
+ // a trailing slash names a folder
+ const folder=/\/$/.test(artifact.trim());
+ for(const candidate of [whole,path])if(known.has(candidate)&&(!folder||folders.has(candidate)))return {status:'found',path:candidate};
  const skip=(reason:string)=>({status:'not-checked' as const,reason});
+ if(folder&&known.has(path))return skip('Names a folder, but this is a file.');
  if(!path)return skip('No path.');
  if(/\s/.test(path))return skip('Free text.');
  if(/^[a-z][a-z0-9+.-]*:/i.test(path))return skip('An address or label, not a path in the repository.');
  if(/^[/~]/.test(path)||path.split('/').includes('..'))return skip('Not relative to the top of the repository.');
- if(/[*?{}<>|\\]/.test(path))return skip('A pattern, not one path.');
+ if(/[*?[\]{}<>|\\]/.test(path))return skip('A pattern, not one path.');
  if(!path.includes('/'))return skip('A bare name that is not at the top of the repository.');
  const first=path.slice(0,path.indexOf('/'));
  // without a known top folder, only `folder/file.ext` reads as a path; `team/area` and `example.com/page.html` do not
@@ -68,12 +72,14 @@ export async function checkSourcePaths(document:Document,options:SourcePathOptio
  const commit=await git(repository,['rev-parse','--verify','--quiet',revision+'^{commit}']);
  if(!commit.ok)return fail('SOURCE_PATH_REVISION','No commit '+JSON.stringify(revision)+' in this repository.');
  const id=commit.out.trim();
- const tree=await git(repository,['ls-tree','-r','-t','-z','--name-only','--full-tree',id]);
+ const tree=await git(repository,['ls-tree','-r','-t','-z','--full-tree',id]);
  if(!tree.ok)return fail('SOURCE_PATH_REPOSITORY',tree.error);
- const known=new Set(tree.out.split('\0').filter(Boolean));
+ // each record is `<mode> <type> <object>\t<path>`; a folder is a tree, or a submodule
+ const records=tree.out.split('\0').filter(Boolean).flatMap(record=>{const m=/^\d+ (\w+) \w+\t([\s\S]*)$/.exec(record);return m?[{type:m[1]!,path:m[2]!}]:[];});
+ const known=new Set(records.map(r=>r.path)),folders=new Set(records.filter(r=>r.type!=='blob').map(r=>r.path));
  const entries:SourcePathEntry[]=[];
  for(const list of ['groups','nodes','edges'] as const)(visual[list]??[]).forEach((item,i)=>(item.artifacts??[]).forEach((artifact,j)=>{
-  entries.push({sourcePath:`/extensions/umf.visual/${list}/${i}/artifacts/${j}`,artifact,...classify(artifact,known)});
+  entries.push({sourcePath:`/extensions/umf.visual/${list}/${i}/artifacts/${j}`,artifact,...classify(artifact,known,folders)});
  }));
  return {ok:true,commit:id,entries};
 }

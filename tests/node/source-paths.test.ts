@@ -37,6 +37,18 @@ describe('source path check',()=>{
   expect(await statuses(['shop/src/later.ts'])).toEqual({'shop/src/later.ts':'found'});
   expect(await statuses(['shop/src/later.ts'],'first')).toEqual({'shop/src/later.ts':'missing'});
  });
+ it('reads dot segments and a trailing slash the way a path is read, and does not call a pattern missing',async()=>{
+  expect(await statuses(['shop/./src/cart.ts','shop/src/./cart.ts:12','./shop/./src/','shop//src/cart.ts','shop/src/.//'])).toEqual({
+   'shop/./src/cart.ts':'found','shop/src/./cart.ts:12':'found','./shop/./src/':'found','shop//src/cart.ts':'found','shop/src/.//':'found'});
+  // a trailing slash names a folder: a file is not found by it, and a path that is nowhere stays missing
+  expect(await statuses(['shop/src/cart.ts/','shop/src/gone/'])).toEqual({'shop/src/cart.ts/':'not-checked','shop/src/gone/':'missing'});
+  const result=await checkSourcePaths(doc(['shop/src/cart.ts/']),{repository:repo,revision:'HEAD'});
+  expect(result).toMatchObject({ok:true,entries:[{status:'not-checked',reason:'Names a folder, but this is a file.'}]});
+  // a pattern or a set of names is unchecked, unless a file with exactly that name is there
+  expect(await statuses(['shop/src/[ac]art.ts','shop/src/c[a]rt.ts','shop/src/cart.ts[0]','pages/[id].tsx','pages/[slug].tsx'])).toEqual({
+   'shop/src/[ac]art.ts':'not-checked','shop/src/c[a]rt.ts':'not-checked','shop/src/cart.ts[0]':'not-checked','pages/[id].tsx':'found','pages/[slug].tsx':'not-checked'});
+  expect(await statuses(['/shop/src/cart.ts','/./shop/src/cart.ts'])).toEqual({'/shop/src/cart.ts':'not-checked','/./shop/src/cart.ts':'not-checked'});
+ });
  it('does not call free text missing',async()=>{
   const free=['Checkout team','https://example.com/a/b.ts','s3://bucket/key.json','mailto:shop@example.com','/etc/hosts','~/notes.md','../other/file.ts','shop/**/*.ts','orders.daily_totals','payments/checkout','example.com/docs/page.html','C:\\shop\\a.ts'];
   expect(Object.values(await statuses(free))).toEqual(free.map(()=>'not-checked'));
