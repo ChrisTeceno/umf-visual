@@ -1,5 +1,170 @@
 # Checks
 
+Main is `000bd68` (the merge of #42, 2026-12-17; fetched again from GitHub on 2026-12-18, read only, and it has not moved). The first pull request (#40) is `architecture-page-improvements` at `54bd6d0`. The second (#41) is `architecture-concern-markers`; it was at `95cf470`, and its new tip is `b80f9c9`: the merge of `54bd6d0` (`65f56e2`, no rebase, nothing rewritten) and three commits after it, `700dcd6` (feedback moves from 1.7.0 to the new 1.8.0), `9d55646` (the version pins) and `b80f9c9` (a fix, with a test that fails without it). Everything below is about #41 and its tip, except the last section, "Earlier rounds", which is what this file held before and which the description of #40 still links to.
+
+## Linux, with Graphviz
+
+A disposable Docker container named `umf-visual-pr41` with copies of the code and nothing mounted from the host, removed when the run ended. Ubuntu 24.04 (arm64), Node 26.12.1, Bun 1.4.3, Graphviz 2.42.2-9ubuntu0.1 (`neato -V` prints 2.43.0) from the Ubuntu package, Chromium from Playwright. These are the versions and the install commands of `.github/workflows/ci.yml`.
+
+Every step of the `fast` and `nightly` jobs, then the install check from `release.yml`: 29 steps.
+
+| Command | main `000bd68` | tip `b80f9c9` |
+|---|---|---|
+| `bun install --frozen-lockfile --ignore-scripts` | pass | pass |
+| `bun run check:source` | pass | pass |
+| `bun run typecheck` | pass | pass |
+| `bun run fetch:lini` | pass | pass |
+| `bunx playwright install --with-deps chromium` | pass | pass |
+| `bun run test` | 930 pass, 0 fail | 963 pass, 0 fail |
+| `bun run build` | pass | pass |
+| `bun run test:package` | pass | pass |
+| `bun run test:native` | pass | pass |
+| `bun run test:browser` | pass | pass |
+| `bun run test:excalidraw` | pass | pass |
+| `TREE_BUDGET_MB=10 python3 .github/size_guard.py` | pass | pass |
+| `bun run test:native:full` | pass | pass |
+| `bun run test:native:wave2` | pass | pass |
+| `bun run test:native:annotated` | pass | pass |
+| `bun scripts/native-lini-entities-cohort.ts` | pass | pass |
+| `bun scripts/native-lini-model-version-boundary.ts` | pass | pass |
+| `bun scripts/native-mermaid-annotated.ts` | pass | pass |
+| `bun scripts/native-mermaid-er-probe.ts` | pass | pass |
+| `bun scripts/native-dot-cohort.ts` | pass | pass |
+| `bun run test:native:layout` | pass | pass |
+| `bun run build:showcase` | pass | pass |
+| `bun run build:reviews` | pass | pass |
+| `bun run build:catalog` | pass | pass |
+| `bun run build:site` | pass | pass |
+| `bun run test:site` | pass | pass |
+| `bun run test:site:showcase` | pass | pass |
+| `bun run test:site:profiles` | pass | pass |
+| `npm pack, fresh install, README quickstart (release.yml)` | pass | pass |
+
+- **Main has no failures of its own** on Linux, and neither has the tip, so there is nothing to compare by name. The tip has 33 more passing tests than main (963 against 930), from #40, #41 and this round together. Since `54bd6d0` this round adds 1 test in `tests/presentation/architecture-svg.test.ts` and 1 net in `tests/visual/model-1-8.test.ts` (6 tests; the 1.7.0 file had 5), and changes the number of tests in no #42 file.
+- **No step changed a committed file** on either commit (the per-step `git status` was empty).
+- Both commits ran one after the other in this one container, from a git bundle of the local branches (main first, then `b80f9c9`). The first Playwright download took an hour on a slow link; the second run used the cached browser.
+
+Differences from CI: arm64 instead of x64, a plain Ubuntu image plus `libatomic1` (Node needs it, and GitHub's image has it) instead of GitHub's runner image, and `bun run test` (which fetches Lini first) where the job runs `bun test`. `actions/*` steps, uploads, and the release and publish jobs were not run.
+
+## macOS, without Graphviz
+
+| Command | main `000bd68` | tip `b80f9c9` |
+|---|---|---|
+| `bun run check:source` | pass | pass |
+| `bun run typecheck` | pass | pass |
+| `bun run test` | 819 pass, 100 fail | 852 pass, 100 fail |
+
+The 100 failures are the same 100 tests by name on main and on the tip (compared with `comm` on the sorted `(fail)` lines: none fails on the tip that does not fail on main, and none fails on main only). All 100 come from the missing Graphviz and pass in the container. Two earlier whole-suite runs on the Mac, made while another job was using the machine, showed one to three more failures; every one was a test with the default 5 second limit that passed when run alone (among them `a presentation that does not draw feedback says so, and one without feedback is unchanged`, which takes about 6 seconds when the machine is busy). The run above had the machine to itself.
+
+Three tests that main does not fail did fail in one whole-suite run on the Mac (`t3`, while the machine was busy, 849 pass and 103 fail); each was run alone twice on the tip `b80f9c9` and, for the two that exist there, twice on `54bd6d0` (#40, with its Lini runtime copied in):
+
+| Test | In the busy run | Alone on `b80f9c9` | Alone on `54bd6d0` | Cause |
+|---|---|---|---|---|
+| `a presentation that does not draw feedback says so, and one without feedback is unchanged` | timed out at 5.4 s against the 5 s default | pass, pass | not in that tree (new in #41) | load timing; it takes 5 to 6 s when the machine is busy. The timeout was not raised |
+| `a nonqualifying present mask is unnecessary when its caption clears the owned route by eight CSS pixels` | failed at 19 ms | pass, pass | pass, pass | the run before it logged `Failed to create browser context` from Playwright, so the browser could not start under load; not a code difference |
+| `independent disabled, shrunk, and overbroad masks fail the owned visible-ink proof` | timed out at 5.0 s | pass, pass | pass, pass | load timing |
+
+The mask tests live in `tests/presentation/lini-visible-ink.test.ts`, which neither #41 nor this round touches. The later whole-suite run (852 pass, 100 fail) and the Linux runs (963 pass, 0 fail) show none of the three.
+
+## Reusable test image
+
+None was kept: the container was removed when the run ended, as planned, so there is no saved image. Setting it up again costs about an hour, almost all of it the Playwright download (the download server gave this machine roughly 128 KB/s). The browsers sit in the container user's `.cache/ms-playwright`, so an image made after the first run would make later runs start in minutes.
+
+## Every new commit on its own
+
+On macOS: `bun run check:source`, `bun run typecheck`, and `bun test` on the architecture SVG, evidence, package, visual vocabulary, node (source path) and catalogue data tests.
+
+| Commit | Change | check:source, typecheck, related tests |
+|---|---|---|
+| `65f56e2` | Merge `54bd6d0` (#40) into `architecture-concern-markers` | pass, pass, 133 pass, 0 fail |
+| `700dcd6` | Move feedback from umf.visual 1.7.0 to a new 1.8.0 | pass, 1 error, 129 pass, 5 fail: the version pins still name 1.7.0 as the latest (5 tests and one script); the next commit fixes exactly these |
+| `9d55646` | Point the tests and scripts that name the latest vocabulary version at 1.8.0 | pass, pass, 134 pass, 0 fail |
+| `b80f9c9` | Leave feedback about hidden boxes and lines out of the PowerPoint notes | pass, pass, 135 pass, 0 fail |
+
+"Related tests" are `tests/presentation/architecture*`, `tests/visual`, `tests/node`, `tests/package.test.ts` and `tests/catalog/data.test.ts`. The fix was first committed as `b25d528` with a type error in its own test (`base.nodes` possibly undefined) that the test run does not show; it was amended before anything left this machine, and `b80f9c9` is the result. The pins are a separate commit as asked, so `700dcd6` alone does not pass its own tests.
+
+## Tests that fail without a fix
+
+| Test | Without the fix | With it |
+|---|---|---|
+| `leaves the feedback about what an evidence filter hides out of the PowerPoint notes` (`tests/presentation/architecture-svg.test.ts`) | the notes of the filtered download still say "Risk: The log is slow (Audit log)" and the other item names the hidden box | the item about only hidden parts is gone, and the one about a hidden and a shown part names only the shown one |
+
+The other tests added since `54bd6d0` cover the move, not a defect: `1.7.0 stays frozen as released` (hashes of the two 1.7.0 files, which are the files on main), `1.8.0 is 1.7.0 plus feedback` (the only new property is `feedback`, the only new definition is `feedbackItem`, everything else equal to 1.7.0), and the upgrade, unknown-field and presentation tests renamed from the 1.7.0 round.
+
+## #42's tests and the version pins
+
+#42's `tests/presentation/architecture-evidence.test.ts` is identical to main's and passes. Moving the latest version to 1.8.0 changes the lines below, which only name the latest version (and the schema id of the latest). #42 made the same edit for 1.6.0 to 1.7.0 in the same files. Every assertion about 1.7.0 itself stays on 1.7.0: the two 1.7.0 files, their hashes, what 1.7.0 accepts, and the `1.7.0` in `architecture-evidence.test.ts`. All changed lines are in `9d55646`:
+
+| File | Line |
+|---|---|
+| `scripts/native-lini-model-version-boundary.ts` | 18 |
+| `scripts/package-smoke.ts` | 103 |
+| `tests/catalog/data.test.ts` | 46 |
+| `tests/interchange/lini-model-version-boundary.test.ts` | 18 |
+| `tests/visual/model-1-2.test.ts` | 36 |
+| `tests/visual/model-1-3.test.ts` | 17 and 26 |
+| `tests/visual/model-1-5.test.ts` | 12 and 13 |
+| `tests/visual/versioning.test.ts` | 18 |
+
+`tests/visual/admission.test.ts` (changed by this pull request already, to run its loops on 1.7.0) now also lists 1.8.0 in its two lists. It is not one of #42's tests.
+
+## The merge
+
+`65f56e2`, `git merge --no-ff` of `54bd6d0` into `95cf470`. Twelve files conflicted; the merge commit keeps `feedback` in 1.7.0 so that it builds, and `700dcd6` moves it. Typecheck passed on the merge, and so did the 142 tests on the catalogue, vocabulary and architecture files except one that needs Graphviz (it fails on main too).
+
+| File | Conflict | Resolution |
+|---|---|---|
+| `CHANGELOG.md` | both sides added lines at the top of Unreleased | both kept; this branch's "started 1.7.0, 1.6.0 frozen as `legacy-1-6.ts`" line dropped, as main has the start of 1.7.0 |
+| `docs/architecture.md` | the sentence on the latest schema | combined: "adding document-local architecture evidence states and root `feedback`" |
+| `docs/contracts/CONTRACT-089-presentation-rendering.md` | "1.5.0 to 1.7.0" against "1.5.0 through 1.7.0" | main's wording |
+| `scripts/package-smoke.ts` | main added the 1.6.0 and 1.7.0 schema export check | kept |
+| `scripts/render-architecture.ts` | the same comment | main's wording |
+| `spec/extensions/visual/package.json` | the `semantics` text, and `native.version` and `subset` (this branch still said 1.5.0) | main's text plus the feedback sentence; version 1.7.0 |
+| `src/extensions/visual/generated.ts` | both sides changed the generated types | made again with `bun run generate` from the merged schema, which had merged cleanly with both `evidenceStates` and `feedback`; `generate --check` passes |
+| `src/extensions/visual/index.ts` | main freezes 1.6.0 from `manifest16`, this branch from a copy of the code, `legacy-1-6.ts` | main's version, plus this branch's three feedback lines gated on the schema declaring `feedback`; `legacy-1-6.ts` deleted, and its hash line removed from `tests/visual/model-1-7.test.ts` |
+| `src/presentation/architecture-html.ts` | five hunks (comment, `FilterOption` and `RuntimeFeedback`, the view fields, `scopeName` and `filters`, the PowerPoint payload) | all of main's and all of this branch's lines kept |
+| `src/presentation/architecture-svg.ts` | imports; main's chip function for maturity and evidence against this branch's `maturityChip` | main's chip function and this branch's `feedbackSign`; `maturityChip` dropped |
+| `tests/catalog/data.test.ts` | the evidence assertion and the number of definitions | both assertions; 31 definitions (main 30, plus `feedbackItem`) |
+| `tests/presentation/architecture-svg.test.ts` | two new tests added at the same place | both kept |
+
+Files that merged without a conflict were read as well: `architecture-layout.ts` (main's evidence inset and this branch's `feedbackMarks` do not touch the same lines, and the marks sit on a box's lower edge while the chips use the top right), `architecture-pptx.ts`, `compile.ts`, the two contracts, `README.md`, `package.json`, `scripts/build.ts` and `check-source.ts`. The one fault found was in behaviour, not text: the PowerPoint notes (`b80f9c9`).
+
+## Drawings against #40
+
+The SVG of each architecture fixture (the five in `fixtures/visual/architecture`, #42's watershed fixture among them) and the web shop example, which has no feedback, with three option sets each, rendered by `54bd6d0` and by the tip: 18 comparisons, 0 differences. The layout data differs in all of them only by the empty `feedbackMarks` array. The two 1.7.0 fixtures and the 1.6.0 example draw the same bytes.
+
+## Feedback and evidence marks together
+
+Chromium, Playwright 1.63.0, on the Mac. Pages built from the tip: the web shop with `umf.visual` 1.8.0, three evidence states on 8 of its 20 boxes, two maturity stages and five feedback items (seven marks); and #42's watershed fixture, given five feedback items (seven marks), at 1440 by 900, 1024 by 768 and 390 by 844 (and 390 by 568 for the docked panel).
+
+| Check | Result |
+|---|---|
+| Marks at every zoom level (100% and four presses of Zoom in), 1440, 1024 and 390 px, both pages | No feedback mark touches the name, detail, evidence label, maturity chip or part of any box, another mark, or any evidence label. The only contact is a line's mark with that line's own label, where the layout puts it on purpose |
+| Mark size next to the evidence label, whole drawing at 1440 / 1024 / 390 px (web shop) | mark 10.4 / 10 / 3.5 px high, evidence label 7.7 / 7.4 / 2.6 px, box name 13 / 12 / 4 px. Watershed: marks 12.7 / 12.2 / 4.2 px. At the largest zoom the mark is 26.6 px at 1440 and 1024, and 17 to 21 px at 390 px after four presses. A mark is about 1.35 times as tall as an evidence label at every zoom level, so it reads wherever the label does |
+| Pick every box and line that has a mark, at 390 by 844, 390 by 568 and 1024 by 768, after 0 to 3 presses of Zoom in | 168 picks. The picked box or line is in view and clear of the docked panel in all of them. Where the mark itself was out of view, the box or line it belongs to is larger than the visible part of the drawing; none was behind the panel |
+| Pick each of the five feedback items on both pages at 1440 and 390 px, with a filter on | text and scope in the panel; no page error. An item whose boxes are all hidden opens its text and highlights nothing |
+| Hide an evidence state in the menu, or open `?hide-evidence=idea,tested&hide=beta` | the marks of hidden boxes and of the lines into them leave the drawing (web shop: 7 marks, then 3, then 0); the list of feedback on the page keeps all five items |
+| Share link | `view`, `hide`, `hide-evidence` and `theme` are in the address and a reopened page has the same checkboxes, hidden boxes and marks. A picked feedback item is not part of the address, as a picked rule is not |
+| SVG download with a filter (1440 and 390 px) | hidden boxes absent; 3 of 7 marks present with "Idea only" hidden on the web shop, 6 of 7 with "Illustrative" hidden on the watershed page; evidence labels of the visible boxes present; legend kept |
+| PNG download with a filter | valid PNG, 3660 by 2972 for the web shop, looked at: the hidden boxes and their marks are absent, the legend has Risk and Open question |
+| PowerPoint download with a filter | a valid zip; the marks and legend entries of the visible boxes (`feedback:risk:gateway`, `legend:feedback:question`), and the notes say that evidence states and maturity stages are not drawn. Before `b80f9c9` the notes also listed the feedback about the hidden boxes |
+| `example-feedback.html`, three views, at 1440 and 390 px | each view opens, 3 / 7 / 7 marks, no sideways scrolling, no page error, no network request |
+| Light and dark themes | looked at; the marks use the ink colour, so they read in both |
+
+Not tested: WebKit or Safari for this round (the earlier round did, for #40), a real phone, and PowerPoint itself.
+
+## Privacy
+
+Searched the commit messages and added lines from main to the tip, the patch files, `example-feedback.html`, `review.html`, `pr-2.md` and this file for the names of the client and company projects this work must not mention, for local folders and paths of the machine it was made on, and for email addresses. Nothing was found. The only address anywhere is `96085297+ChrisTeceno@users.noreply.github.com`: all 23 commits from main to the tip have it as author and committer, and so will the commit on `review-assets`. The only other addresses in added lines are `example.com` ones in the test fixtures that were already on this branch. No commit message names an AI tool or has a co-author line.
+
+## Patch files
+
+`patches/umf-visual/` has the three commits after the merge as `git format-patch` writes them (`0001` to `0003`; they apply on top of `65f56e2`), and `pr-41-on-main-000bd68.patch`, one diff from `000bd68` to the tip that applies to the current main with `git apply`. Applied to `000bd68`, it gives a tree identical to the branch tip (`c81a41e223272b9ec164b158928e6b20eeaa3b9e`, checked by comparing tree hashes). The merge cannot be a patch: `merge-65f56e2-conflicts.cc.txt` is `git show --cc` of it, the combined diff that shows only what was resolved, for reading. `patches/review-assets/` has the commit on `review-assets`.
+
+## Earlier rounds
+
+What follows is the file as it was before this round. The test results for #40 are those of `54bd6d0`, and the results at the end are for the old `11d8171` main.
+
 Main is `000bd68` (the merge of #42, 2026-12-17; it is still the newest main). The branch is `architecture-page-improvements`, the first pull request (#40), at `54bd6d0`: its eight commits ending at `c6ea9ab`, a merge commit of main (`84056d1`), and four fixes (`79a99e5`, `819eaaf`, `22bd0c3`, `54bd6d0`). The Linux run below is of `54bd6d0`, the tip, and of main; an earlier Linux run of `819eaaf` (950 pass, 0 fail) was before the two WebKit fixes and is not repeated. The second pull request (#41, `architecture-concern-markers`) waits for an answer from the maintainer and was not touched, so its results are those of the earlier round, kept at the end of this file.
 
 ## Linux, with Graphviz
