@@ -24,7 +24,7 @@ export function boundaryIssues(source:string,filename='src/index.ts'):string[]{
   if(resolve(filename)===resolve('src/renderers/lini.ts')&&destination===resolve('spec/interchange/lini-runtime.json'))continue;
   if(!resolve(filename).startsWith(resolve('src/node')+sep)&&destination.startsWith(resolve('src/node')+sep))issues.push('Portable source cannot depend on Node-only modules');
   if(resolve(filename).startsWith(resolve('src/extensions')+sep)&&destination.startsWith(resolve('src/adapters')+sep))issues.push('Vocabulary cannot depend on adapters');
-  if(!destination.startsWith(resolve('src')+sep)&&![resolve('spec/extensions/visual/package.json'),resolve('spec/extensions/visual/1.0.0/package.json'),resolve('spec/extensions/visual/1.1.0/package.json'),resolve('spec/extensions/visual/1.2.0/package.json'),resolve('spec/extensions/visual/1.3.0/package.json'),resolve('spec/extensions/visual/1.4.0/package.json'),resolve('spec/extensions/visual/1.5.0/package.json'),resolve('spec/extensions/visual/1.6.0/package.json')].includes(destination))issues.push('Forbidden private import: '+name);
+  if(!destination.startsWith(resolve('src')+sep)&&![resolve('spec/extensions/visual/package.json'),resolve('spec/extensions/visual/1.0.0/package.json'),resolve('spec/extensions/visual/1.1.0/package.json'),resolve('spec/extensions/visual/1.2.0/package.json'),resolve('spec/extensions/visual/1.3.0/package.json'),resolve('spec/extensions/visual/1.4.0/package.json'),resolve('spec/extensions/visual/1.5.0/package.json'),resolve('spec/extensions/visual/1.6.0/package.json'),resolve('spec/extensions/visual/1.7.0/package.json')].includes(destination))issues.push('Forbidden private import: '+name);
  }
  return issues;
 }

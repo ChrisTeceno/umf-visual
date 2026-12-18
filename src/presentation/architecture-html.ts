@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 /**
- * Self-contained interactive HTML renderer for one or more `flow`/`architecture` documents (`umf.visual` 1.5.0 through 1.7.0).
+ * Self-contained interactive HTML renderer for one or more `flow`/`architecture` documents (`umf.visual` 1.5.0 through 1.8.0).
  * Pure browser-compatible TypeScript with zero external dependencies, CDN links, or native runtimes:
  * builds directly on `renderArchitectureSvg` and its semantic `data-*` DOM contract.
  * The page deep-links the open view, walkthrough step, internals, planned edges, and theme through the

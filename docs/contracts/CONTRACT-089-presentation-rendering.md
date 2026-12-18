@@ -859,7 +859,7 @@ instead of `neato -n2` ignores the fixed positions and stacks the cards.
 
 `renderArchitectureSvg(document, {width?, compact?, showTitle?, staticColors?, transparentBackground?, edgeLabels?, showLegend?})`, exported by `/presentation`
 with `layoutArchitecture` and `renderArchitectureHtml`, draws a `flow/architecture`
-document (`umf.visual` 1.5.0 through 1.7.0) as a deterministic SVG with no native runtime and no
+document (`umf.visual` 1.5.0 through 1.8.0) as a deterministic SVG with no native runtime and no
 browser. It is not a `compilePresentation` backend: it returns the SVG, its size,
 the computed layout (boxes with optional internal `parts`, zones, routed wires,
 implicit foundation edges, and label pills), an element map for every
@@ -896,7 +896,7 @@ Layout rules (normative for this renderer):
    render as red dashed non-links; `decided`/`placeholder`/`unknown` edge statuses
    render as dashed planned links.
 5. A label pill sits on its own line in a gap (or between side-to-side boxes),
-   clear of boxes, other pills, other lines and zone headers. A feedback item (1.7.0) puts a
+   clear of boxes, other pills, other lines and zone headers. A feedback item (1.8.0) puts a
    mark on each component and line in its scope: a triangle with `!` for a `risk`, a
    circle with `?` for a `question`, in the ink colour, so shape and sign carry the kind.
    Feedback of one kind on one element shares a mark. It sits on the lower edge of a
@@ -973,7 +973,7 @@ and Next buttons, and the drawing scrolls to the parts in focus. An inline page 
 `flow` and `step` shows the same in its detail strip. An active step keeps its
 highlight while a pointer passes over components; a click selects one, and closing it
 returns to the step.
-Feedback (1.7.0) is listed in the details: all of it in the overview (the detail strip
+Feedback (1.8.0) is listed in the details: all of it in the overview (the detail strip
 in inline mode), and the feedback about the selected component or line with it. Picking one
 shows its `detail` and `scope`, highlights the scope, and scrolls to it. The PowerPoint
 download draws the same marks and legend entries and puts the text of every feedback item in

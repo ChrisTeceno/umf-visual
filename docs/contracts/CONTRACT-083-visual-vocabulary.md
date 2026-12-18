@@ -1,6 +1,6 @@
 # CONTRACT-083: Visual vocabulary
 
-**Profiles:** frozen `umf.visual` 1.0.0/1.1.0/1.2.0/1.3.0/1.4.0/1.5.0/1.6.0, plus additive 1.7.0 below. **Native representation:** UMF
+**Profiles:** frozen `umf.visual` 1.0.0/1.1.0/1.2.0/1.3.0/1.4.0/1.5.0/1.6.0/1.7.0, plus additive 1.8.0 below. **Native representation:** UMF
 JSON/YAML with the visual package registered. No renderer, layout or Mermaid output is claimed.
 
 ## Purpose
@@ -464,7 +464,7 @@ this unanchored shared text concept. Unknown annotation content follows the
 existing retain/report-incomplete/edit-refusal rules; frozen earlier versions
 retain their own interpretation.
 
-### Visual 1.7.0 feedback
+### Visual 1.8.0 feedback
 
 Root `feedback[]` records risks and open questions about a visual of any kind.
 
@@ -479,7 +479,7 @@ Root `feedback[]` records risks and open questions about a visual of any kind.
 A scope entry that does not exist, or names anything else, is `VISUAL_REFERENCE`. A
 feedback item without a scope is about the whole visual. Feedback does not change what the graph
 declares. `flow/architecture` draws them (CONTRACT-089); every other presentation lists
-`/feedback` in its omissions. Under 1.6.0 and earlier the field is retained as unknown
+`/feedback` in its omissions. Under 1.7.0 and earlier the field is retained as unknown
 content.
 
 ## Non-Normative Notes

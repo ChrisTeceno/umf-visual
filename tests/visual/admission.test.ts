@@ -6,7 +6,7 @@ import {copyJson} from '@umf/core';
 import {createVisualDocument, inspectVisual, type VisualVersion} from '../../src/extensions/visual';
 import {admissionDiagnostic} from '../../src/extensions/visual/document-check';
 
-const versions = ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0'] as const satisfies readonly VisualVersion[];
+const versions = ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0'] as const satisfies readonly VisualVersion[];
 const visual = {id: 'admission', kind: 'flow' as const, form: 'network' as const, question: 'What calls what?', nodes: [{id: 'n', label: 'Node'}]};
 
 test('inadmissible JavaScript is a located NON_JSON or CYCLE diagnostic for every vocabulary', () => {
@@ -57,7 +57,7 @@ test('an array that is not a plain array is NON_JSON at its path', () => {
   Object.setPrototypeOf(bare, null);
   const foreign = vm.runInNewContext('[]') as unknown[];
   foreign.push(1);
-  for (const version of ['1.0.0', '1.6.0', '1.7.0']) {
+  for (const version of ['1.0.0', '1.6.0', '1.7.0', '1.8.0']) {
     for (const value of [boxes, bare, foreign]) {
       const found = inspectVisual({
         umf: '0.10.0',

@@ -1123,7 +1123,7 @@ describe('architecture SVG',()=>{
   },120_000);
   it('shows what a picked feedback item is about clear of the docked panel, and keeps it there while the buttons zoom',async()=>{
    const ids=['b00','b011','b25','down00','side01'],visual:Visual={...library(1,12),feedback:ids.map(id=>({id:'ask-'+id,kind:'question',text:'Is '+id+' still needed?',scope:[id]}))};
-   const page=renderArchitectureHtml(createVisualDocument(visual,'test:library-asks','1.7.0'),{mode:'standalone'});expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+   const page=renderArchitectureHtml(createVisualDocument(visual,'test:library-asks','1.8.0'),{mode:'standalone'});expect(page.ok).toBe(true);if(!page.ok)throw new Error();
    const browser=await chromium.launch({headless:true});
    try{
     for(const [width,height] of [[390,844],[390,568],[1024,768]] as const){
@@ -1467,7 +1467,7 @@ describe('architecture PPTX download',()=>{
    {id:'keep',kind:'question',text:'How long are orders kept?',scope:['store','bare']},
    {id:'owner',kind:'question',text:'Who owns this?'},
    {id:'trigger',kind:'risk',text:'Trigger is untested',scope:['log']}];
-  const doc=(visual:Visual=base)=>createVisualDocument(visual,'test:shop','1.7.0');
+  const doc=(visual:Visual=base)=>createVisualDocument(visual,'test:shop','1.8.0');
   const worried=()=>doc({...base,feedback});
   it('marks boxes and lines by kind, clear of text and other lines, and only when there is feedback',()=>{
    const {svg,layout,omissions}=draw(worried());wellFormed(svg);expectClean(layout);
