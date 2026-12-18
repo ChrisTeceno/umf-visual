@@ -1,0 +1,152 @@
+From 28731b12e03cec6bc0cf44a3f4011da363edd930 Mon Sep 17 00:00:00 2001
+From: Chris Teceno <96085297+ChrisTeceno@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 11:18:37 -0600
+Subject: [PATCH 1/4] Never draw one feedback mark on another on a short
+ unlabeled line
+
+A short line has no spot along it, so a second mark fell back to the first
+spot even though a mark was there, and a question hid a risk. A mark with no
+clear spot now goes beside the line, as near as it will clear it, and a mark
+that cannot clear everything is placed off the other marks with a layout
+warning.
+---
+ src/presentation/architecture-layout.ts       | 20 ++++-
+ .../architecture-feedback-fixes.test.ts       | 81 +++++++++++++++++++
+ 2 files changed, 99 insertions(+), 2 deletions(-)
+ create mode 100644 tests/presentation/architecture-feedback-fixes.test.ts
+
+diff --git a/src/presentation/architecture-layout.ts b/src/presentation/architecture-layout.ts
+index 5939cd5..cc57b82 100644
+--- a/src/presentation/architecture-layout.ts
++++ b/src/presentation/architecture-layout.ts
+@@ -942,7 +942,7 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
+   const headers=zoneOut.map(z=>rect(z.header.x,z.y+2,z.header.w,(z.header.lines.length)*(compact?14:18)));
+   for(const t of feedbackTargets){
+    const box=t.on==='node'?boxes.find(b=>b.id===t.target)!:undefined,route=t.on==='edge'?routes.find(o=>o.id===t.target)!:undefined;
+-   const spots:ArchPoint[]=[];
++   const spots:ArchPoint[]=[],beside:ArchPoint[]=[];
+    if(box)for(const at of [r+4,3*r+6,box.w-r-4,box.w-3*r-6])spots.push([box.x+at,box.y+box.h]);
+    if(route){
+     const l=route.label;
+@@ -952,6 +952,12 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
+     for(const[a,b]of segs(route)){const len=Math.hypot(b[0]-a[0],b[1]-a[1]);for(let d=r+12;d<=len-r-12;d+=6)along.push([a[0]+(b[0]-a[0])*d/len,a[1]+(b[1]-a[1])*d/len]);}
+     spots.push(...along.sort((p,q)=>Math.hypot(p[0]-mid[0],p[1]-mid[1])-Math.hypot(q[0]-mid[0],q[1]-mid[1])));
+     if(!spots.length)spots.push(mid);
++    // a short line has no room along it for a second mark: beside it, on either side and as near as it will go, is where a mark stays clear of the line and its arrowhead
++    for(const[a,b]of segs(route)){
++     const len=Math.hypot(b[0]-a[0],b[1]-a[1]);
++     if(len)for(const k of [1,2,3])for(const side of [-1,1])beside.push([(a[0]+b[0])/2-side*k*(2*r+2)*(b[1]-a[1])/len,(a[1]+b[1])/2+side*k*(2*r+2)*(b[0]-a[0])/len]);
++    }
++    beside.sort((p,q)=>Math.hypot(p[0]-mid[0],p[1]-mid[1])-Math.hypot(q[0]-mid[0],q[1]-mid[1]));
+    }
+    const others=[...feedbackMarks.map(m=>around(m.x,m.y)),...headers,...routes.flatMap(o=>o.label?[rect(o.label.x-o.label.w/2,o.label.y-o.label.h/2,o.label.w,o.label.h)]:[])];
+    const free=([x,y]:ArchPoint)=>{
+@@ -959,7 +965,17 @@ export function layoutArchitecture(visual:Visual,options:ArchOptions={}):ArchLay
+     return at.x0>=0&&at.x1<=W&&!others.some(o=>hit(at,o,0))&&!boxes.some(b=>b!==box&&hit(at,rect(b.x,b.y,b.w,b.h),0))
+      &&!routes.some(o=>o!==route&&segs(o).some(([a,b])=>segHit(at,a,b,0)));
+    };
+-   const[x,y]=spots.find(free)??spots.find(p=>!feedbackMarks.some(m=>hit(around(p[0],p[1],-1),around(m.x,m.y),0)))??spots[0]!;
++   // a mark never lies on another: with no clear spot, the nearest one that is off the other marks, and a warning
++   const apart=([x,y]:ArchPoint)=>{
++    const at=around(x,y,-1);
++    return at.x0>=0&&at.x1<=W&&at.y0>=0&&at.y1<=height&&!feedbackMarks.some(m=>hit(at,around(m.x,m.y),0));
++   };
++   let spot=spots.find(free)??beside.find(free);
++   if(!spot){
++    spot=[...spots,...beside].find(apart);
++    warnings.push('Feedback mark on '+JSON.stringify(t.target)+' could not clear every box and line');
++   }
++   const[x,y]=spot??spots[0]!;
+    feedbackMarks.push({...t,x,y,r});
+   }
+  }
+diff --git a/tests/presentation/architecture-feedback-fixes.test.ts b/tests/presentation/architecture-feedback-fixes.test.ts
+new file mode 100644
+index 0000000..7576f78
+--- /dev/null
++++ b/tests/presentation/architecture-feedback-fixes.test.ts
+@@ -0,0 +1,81 @@
++// SPDX-License-Identifier: MIT OR Apache-2.0
++// Follow-up to the owner review of #41: each test fails on `b80f9c9` without the fix named in its title.
++import {describe,expect,it} from 'bun:test';
++import {createVisualDocument,type Visual} from '../../src/extensions/visual';
++import {buildArchitecturePptx,renderArchitectureHtml,renderArchitectureSvg,type ArchLayout,type ArchitecturePptxModel} from '../../src/presentation';
++import {inspectZip,partText} from '../../src/adapters/powerpoint/zip.js';
++
++const draw=(visual:Visual)=>{const r=renderArchitectureSvg(createVisualDocument(visual,'test:marks','1.8.0'),{});expect(r.ok).toBe(true);if(!r.ok)throw new Error(JSON.stringify(r.diagnostics));return r;};
++const embeddedViews=(html:string)=>{
++ const marker='window.__UMF_ARCH_VIEWS__=',start=html.indexOf(marker)+marker.length;
++ return JSON.parse(html.slice(start,html.indexOf(';\n',start))) as {pptx:Omit<ArchitecturePptxModel,'theme'>}[];
++};
++const slideOf=(visual:Visual)=>{
++ const page=renderArchitectureHtml(createVisualDocument(visual,'test:marks','1.8.0'),{mode:'standalone'});expect(page.ok).toBe(true);if(!page.ok)throw new Error();
++ const model:ArchitecturePptxModel={...embeddedViews(page.html)[0]!.pptx,theme:'light'};
++ return {model,slide:partText(inspectZip(buildArchitecturePptx(model)),'ppt/slides/slide1.xml')};
++};
++
++/** A risk and a question about one line, which has no label. */
++const both=(line:string):Visual['feedback']=>[{id:'slow',kind:'risk',text:'Slow',scope:[line]},{id:'owner',kind:'question',text:'Who owns it?',scope:[line]}];
++/** Two boxes in one zone, joined by one line. */
++const two:Visual={id:'two',kind:'flow',form:'architecture',question:'Does the cart call the shop?',
++ groups:[{id:'z',label:'Zone',role:'zone',tier:1}],nodes:[{id:'web',label:'Web shop',group:'z'},{id:'cart',label:'Cart',group:'z'}],
++ edges:[{id:'wc',from:'web',to:'cart'}],feedback:both('wc')};
++/** The shop of the feedback tests, with an unlabeled line from `web` to `cart` inside the front zone. */
++const shop:Visual={id:'shop',kind:'flow',form:'architecture',question:'Where does an order go?',
++ groups:[{id:'front',label:'Front',role:'zone',tier:1},{id:'back',label:'Back',role:'zone',tier:2}],
++ nodes:[{id:'web',label:'Web shop',group:'front'},{id:'cart',label:'Cart',group:'front'},{id:'store',label:'Order store',group:'back'},{id:'audit',label:'Audit log',group:'back'}],
++ edges:[{id:'save',from:'web',to:'store',label:'saves order'},{id:'wc',from:'web',to:'cart'},{id:'bare',from:'cart',to:'audit'}],
++ feedback:[...both('wc')!,{id:'slow-save',kind:'risk',text:'Slow writes',scope:['save']},{id:'who',kind:'question',text:'Who reads it?',scope:['bare']}]};
++
++type Square={x0:number;y0:number;x1:number;y1:number};
++const meets=(a:Square,b:Square)=>a.x0<b.x1&&b.x0<a.x1&&a.y0<b.y1&&b.y0<a.y1;
++const square=(x:number,y:number,r:number):Square=>({x0:x-r+1,y0:y-r+1,x1:x+r-1,y1:y+r-1});
++/** No mark lies on another, none lies on a box, and none touches the last 12 px of the line it is about, where its arrowhead is. */
++function expectApart(layout:ArchLayout){
++ const marks=layout.feedbackMarks;
++ for(const [i,m] of marks.entries()){
++  const at=square(m.x,m.y,m.r);
++  for(const other of marks.slice(i+1))expect(meets(at,square(other.x,other.y,other.r)),m.kind+' on '+m.target+' meets '+other.kind+' on '+other.target).toBe(false);
++  for(const b of layout.boxes)if(b.id!==m.target)expect(meets(at,{x0:b.x,y0:b.y,x1:b.x+b.w,y1:b.y+b.h}),m.kind+' on '+m.target+' meets box '+b.id).toBe(false);
++  const route=layout.routes.find(o=>o.id===m.target);
++  if(route&&route.directed){
++   // the arrowhead is 10 px long and 4.5 px either side of the line, drawn with a 1 px stroke; the routes are orthogonal
++   const a=route.points.at(-2)!,b=route.points.at(-1)!,across=a[1]===b[1]?[0.5,5.5]:[5.5,0.5],tail=a[1]===b[1]?[b[0]-Math.sign(b[0]-a[0])*11,b[1]]:[b[0],b[1]-Math.sign(b[1]-a[1])*11];
++   expect(meets(at,{x0:Math.min(tail[0]!,b[0])-across[0]!,y0:Math.min(tail[1]!,b[1])-across[1]!,x1:Math.max(tail[0]!,b[0])+across[0]!,y1:Math.max(tail[1]!,b[1])+across[1]!}),m.kind+' on '+m.target+' covers the arrowhead').toBe(false);
++  }
++ }
++}
++
++describe('feedback marks: owner review of #41',()=>{
++ it('draws a risk and a question about one short unlabeled line apart, in the SVG',()=>{
++  for(const visual of [two,shop]){
++   const {svg,layout}=draw(visual);
++   const on=layout.feedbackMarks.filter(m=>m.target==='wc');
++   expect(on.map(m=>m.kind)).toEqual(['risk','question']);
++   expect(new Set(on.map(m=>m.x+','+m.y)).size).toBe(2);
++   expectApart(layout);
++   expect(layout.warnings).toEqual([]);
++   // both marks are in the drawing, each where the layout put it
++   const groups=svg.match(/<g class="uxb-feedback" data-kind="(?:risk|question)".*?<\/g>/g)!;
++   expect(groups.length).toBe(layout.feedbackMarks.length);
++   // a risk is a triangle whose apex is `r` above its centre, a question a circle at its centre
++   const centres=groups.map(g=>{const q=/<circle cx="([\d.]+)" cy="([\d.]+)"/.exec(g),t=/<polygon points="([\d.]+),([\d.]+) /.exec(g);return q?[g.match(/data-kind="(\w+)"/)![1],+q[1]!,+q[2]!]:[g.match(/data-kind="(\w+)"/)![1],+t![1]!,+t![2]!+10];});
++   for(const m of on)expect(centres).toContainEqual([m.kind,m.x,m.y]);
++  }
++ });
++ it('puts a risk and a question about one short unlabeled line apart in the PowerPoint',()=>{
++  for(const visual of [two,shop]){
++   const {model,slide}=slideOf(visual);
++   const shapes=['risk','question'].map(kind=>{
++    const block=slide.match(new RegExp('<p:sp>(?:(?!</p:sp>).)*?name="feedback:'+kind+':wc"(?:(?!</p:sp>).)*</p:sp>'))![0];
++    const [x,y]=/<a:off x="(-?\d+)" y="(-?\d+)"/.exec(block)!.slice(1).map(Number) as [number,number],[w,h]=/<a:ext cx="(\d+)" cy="(\d+)"/.exec(block)!.slice(1).map(Number) as [number,number];
++    return {x0:x,y0:y,x1:x+w,y1:y+h};
++   });
++   expect(meets(shapes[0]!,shapes[1]!)).toBe(false);
++   const marks=model.feedback!.marks.filter(m=>m.target==='wc');
++   expect(new Set(marks.map(m=>m.x+','+m.y)).size).toBe(2);
++  }
++ });
++});
+-- 
+2.55.0
+

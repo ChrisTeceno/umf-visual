@@ -1,0 +1,111 @@
+From f89b67f058fb8d69ece6e1a1833e038f31388606 Mon Sep 17 00:00:00 2001
+From: Chris Teceno <96085297+ChrisTeceno@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 11:02:31 -0600
+Subject: [PATCH 1/7] Show what a selected rule names on a phone, clear of the
+ docked panel, through zoom
+
+Selecting a rule now reveals its boxes as a walkthrough step does. A zoomed
+card low in the window leaves only a sliver above the docked panel, so when no
+part is in it the card's top is brought up first.
+---
+ src/presentation/architecture-html.ts         |  7 +++
+ .../architecture-page-fixes.test.ts           | 55 +++++++++++++++++++
+ 2 files changed, 62 insertions(+)
+ create mode 100644 tests/presentation/architecture-page-fixes.test.ts
+
+diff --git a/src/presentation/architecture-html.ts b/src/presentation/architecture-html.ts
+index c2ce0e7..7abac69 100644
+--- a/src/presentation/architecture-html.ts
++++ b/src/presentation/architecture-html.ts
+@@ -78,6 +78,8 @@ interface RuntimeView {
+ const SIDE_PANEL_PX=1200;
+ /** Size a box name reaches at the closest zoom of the standalone page, in pixels on screen. */
+ const MAX_NAME_PX=28;
++/** Under this many pixels of drawing above the docked panel, a revealed part has no room, and the page scrolls the drawing up first. */
++const MIN_SLOT_PX=160;
+ const MATURITY_CATALOG=ARCHITECTURE_MATURITY.map(id=>({id,label:MATURITY_MENU_LABEL[id]}));
+ function runtimeLinks(links:VisualNode['links']|VisualEdge['links']):RuntimeLink[]|undefined {
+  if(!links?.length)return;
+@@ -756,6 +758,10 @@ const RUNTIME_SCRIPT=`(function(){
+   function reveal(...els){
+     if(!canvasCard)return;
+     settlePanel();
++    // a zoomed card scrolls inside itself and clips what is above its top: low in the window it leaves only a sliver above the docked panel, so when no part is in it the card's top comes up, to show one there
++    const top=canvasCard.getBoundingClientRect().top,sliver=visibleArea();
++    const inSliver=el=>{const q=el.getBoundingClientRect(),x=(q.left+q.right)/2,y=(q.top+q.bottom)/2;return x>sliver.left&&x<sliver.right&&y>sliver.top&&y<sliver.bottom;};
++    if(zoom>1&&covered()>=0&&top>8&&sliver.floor-sliver.top<${MIN_SLOT_PX}&&!els.some(el=>el&&el.getClientRects().length&&inSliver(el)))window.scrollBy(0,top-8);
+     const room=visibleArea(),shown=fitting(els.filter(el=>el&&el.getClientRects().length),room.right-room.left-24,room.floor-24);
+     if(!shown.length)return;
+     const shift=(start,end,lo,hi)=>{
+@@ -1083,6 +1089,7 @@ const RUNTIME_SCRIPT=`(function(){
+         activeInvariantId=activeInvariantId===id?null:id;
+         clearSelection();activeFlowId=null;activeStepId=null;
+         renderInvariants();renderFlows();applyHighlight();
++        if(activeInvariantId)reveal(...pickedParts());
+       });
+     });
+   }
+diff --git a/tests/presentation/architecture-page-fixes.test.ts b/tests/presentation/architecture-page-fixes.test.ts
+new file mode 100644
+index 0000000..628a5f9
+--- /dev/null
++++ b/tests/presentation/architecture-page-fixes.test.ts
+@@ -0,0 +1,55 @@
++// SPDX-License-Identifier: MIT OR Apache-2.0
++// Follow-up to the owner review of #40: each test fails on `ed8d9fe` without the fix named in its title.
++import {describe,expect,it} from 'bun:test';
++import {readFileSync} from 'node:fs';
++import {chromium,type Browser,type Page} from 'playwright';
++import type {Document} from '@umf/core';
++import {getVisual} from '../../src/extensions/visual';
++import {renderArchitectureHtml} from '../../src/presentation';
++
++const aiqEco=()=>JSON.parse(readFileSync('fixtures/visual/architecture/aiq-studio-ecosystem.json','utf8')) as Document;
++const standalone=(doc:Document)=>{const page=renderArchitectureHtml(doc,{mode:'standalone'});expect(page.ok).toBe(true);if(!page.ok)throw new Error(JSON.stringify(page.diagnostics));return page.html;};
++/** A page in a fresh window; `tab.errors` lists what the page threw or logged as an error. */
++async function open(browser:Browser,html:string,width:number,height:number,touch=false){
++ const tab=await (await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch})).newPage() as Page&{errors:string[]};
++ tab.errors=[];
++ tab.on('pageerror',e=>tab.errors.push(String(e)));
++ tab.on('console',m=>{if(m.type()==='error')tab.errors.push(m.text());});
++ await tab.setContent(html,{waitUntil:'load'});
++ return tab;
++}
++
++describe('architecture page: owner review of #40',()=>{
++ it('shows what a selected rule is about on a phone, clear of the panel, whichever of selecting and zooming comes first',async()=>{
++  const html=standalone(aiqEco()),rules=getVisual(aiqEco()).invariants!.filter(rule=>rule.scope?.length);
++  expect(rules.length).toBe(4);
++  const browser=await chromium.launch({headless:true});
++  try{
++   for(const order of ['select, then zoom','zoom, then select']){
++    for(const rule of rules){
++     const tab=await open(browser,html,390,800,true);
++     /** How many of the boxes the rule names have their middle in the card, above the docked panel. */
++     const seen=()=>tab.evaluate(ids=>{
++      const card=document.querySelector('.arch-canvas-card')!.getBoundingClientRect(),panel=document.getElementById('arch-inspector')!.getBoundingClientRect(),floor=panel.left>=card.right?innerHeight:Math.min(innerHeight,panel.top);
++      return ids.filter(id=>{
++       const q=document.querySelector('.arch-view.is-active .uxb-node[data-id="'+id+'"]')?.getBoundingClientRect();
++       if(!q)return false;
++       const x=q.left+q.width/2,y=q.top+q.height/2;
++       return x>card.left&&x<card.right&&y>Math.max(card.top,0)&&y<Math.min(card.bottom,floor);
++      }).length;
++     },rule.scope!);
++     const zoom=(kind:string)=>tab.locator('[data-zoom="'+kind+'"]').click({force:true});
++     if(order==='zoom, then select')for(let i=0;i<5;i++)await zoom('in');
++     await tab.locator('[data-inv="'+rule.id+'"]').click();
++     expect([order,rule.id,'select',(await seen())>0].join(' ')).toBe([order,rule.id,'select',true].join(' '));
++     for(const kind of ['in','in','in','in','in','out','out','fit']){
++      await zoom(kind);
++      expect([order,rule.id,kind,(await seen())>0].join(' ')).toBe([order,rule.id,kind,true].join(' '));
++     }
++     expect(tab.errors).toEqual([]);
++     await tab.context().close();
++    }
++   }
++  }finally{await browser.close();}
++ },120_000);
++});
+-- 
+2.55.0
+

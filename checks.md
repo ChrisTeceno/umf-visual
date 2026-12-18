@@ -1,5 +1,228 @@
 # Checks
 
+Round 2 (2026-12-18): the fixes for the owner reviews of #40 and #41. The earlier rounds are kept below under "Earlier rounds".
+
+## What was tested
+
+| Name | Commit | What it is |
+|---|---|---|
+| main | `ed8d9fe` | main after #40 (the base of the follow-up) |
+| follow-up to #40 | `e29c63a` | `architecture-page-fixes`, seven commits on `ed8d9fe` |
+| #41 | `72aa003` | `architecture-concern-markers`, with the follow-up merged in and the four review fixes |
+| before | `b80f9c9` | #41 as the owner reviewed it |
+
+None of the branches was pushed. CI has not run on either head, because the clone has no push access.
+
+## Linux, with Graphviz
+
+Ubuntu 24.04.5 on arm64 in a container from `umf-visual-ci:bun1.4.3-pw1.63` (Node 26.12.1, Bun 1.4.3, Graphviz 2.43.0 from the Ubuntu package, Playwright 1.63 with Chromium and WebKit). Each run is a fresh clone of the commit and runs the 29 steps of the CI `fast` and `nightly` jobs and the install check of `release.yml`, in order (`run.sh`).
+
+| Commit | Steps with exit 0 | `bun run test` |
+|---|---|---|
+| main `ed8d9fe` | 29 of 29 | 952 pass, 0 fail, 149 files |
+| follow-up to #40 `e29c63a` | 29 of 29 | 958 pass, 0 fail, 150 files |
+| #41 `72aa003` | 29 of 29 | 974 pass, 0 fail, 152 files |
+
+Main has no failures of its own here. The four DOT sequence geometry failures that the owner saw (Graphviz 16.1.2) do not occur with Graphviz 2.43.0, and no commit here touches DOT. No step changed a tracked file in any run (`git status` was empty after each).
+
+Per step, for #41 (`72aa003`):
+
+```
+install exit=0 0s
+check-source exit=0 1s
+typecheck exit=0 0s
+fetch-lini exit=0 26s
+playwright exit=0 43s
+test exit=0 298s
+build exit=0 1s
+test-package exit=0 9s
+test-native exit=0 1s
+test-browser exit=0 33s
+test-excalidraw exit=0 2s
+size-guard exit=0 0s
+test-native-full exit=0 45s
+test-native-wave2 exit=0 19s
+test-native-annotated exit=0 12s
+lini-entities-cohort exit=0 0s
+lini-version-boundary exit=0 1s
+mermaid-annotated exit=0 1s
+mermaid-er-probe exit=0 1s
+dot-cohort exit=0 1s
+test-native-layout exit=0 1s
+build-showcase exit=0 11s
+build-reviews exit=0 60s
+build-catalog exit=0 103s
+build-site exit=0 0s
+test-site exit=0 56s
+test-site-showcase exit=0 47s
+test-site-profiles exit=0 6s
+release-quickstart exit=0 54s
+ 974 pass
+ 0 fail
+```
+
+Per step, for the follow-up (`e29c63a`):
+
+```
+install exit=0 0s
+check-source exit=0 0s
+typecheck exit=0 1s
+fetch-lini exit=0 21s
+playwright exit=0 26s
+test exit=0 319s
+build exit=0 0s
+test-package exit=0 11s
+test-native exit=0 0s
+test-browser exit=0 30s
+test-excalidraw exit=0 2s
+size-guard exit=0 0s
+test-native-full exit=0 45s
+test-native-wave2 exit=0 20s
+test-native-annotated exit=0 12s
+lini-entities-cohort exit=0 0s
+lini-version-boundary exit=0 1s
+mermaid-annotated exit=0 2s
+mermaid-er-probe exit=0 1s
+dot-cohort exit=0 1s
+test-native-layout exit=0 2s
+build-showcase exit=0 10s
+build-reviews exit=0 58s
+build-catalog exit=0 99s
+build-site exit=0 0s
+test-site exit=0 56s
+test-site-showcase exit=0 46s
+test-site-profiles exit=0 8s
+release-quickstart exit=0 52s
+ 958 pass
+ 0 fail
+```
+
+Per step, for main (`ed8d9fe`):
+
+```
+install exit=0 623s
+check-source exit=0 0s
+typecheck exit=0 1s
+fetch-lini exit=0 27s
+playwright exit=0 24s
+test exit=0 382s
+build exit=0 0s
+test-package exit=0 13s
+test-native exit=0 1s
+test-browser exit=0 32s
+test-excalidraw exit=0 2s
+size-guard exit=0 0s
+test-native-full exit=0 51s
+test-native-wave2 exit=0 22s
+test-native-annotated exit=0 14s
+lini-entities-cohort exit=0 0s
+lini-version-boundary exit=0 1s
+mermaid-annotated exit=0 2s
+mermaid-er-probe exit=0 2s
+dot-cohort exit=0 1s
+test-native-layout exit=0 2s
+build-showcase exit=0 12s
+build-reviews exit=0 67s
+build-catalog exit=0 129s
+build-site exit=0 0s
+test-site exit=0 57s
+test-site-showcase exit=0 40s
+test-site-profiles exit=0 7s
+release-quickstart exit=0 73s
+ 952 pass
+ 0 fail
+```
+
+## macOS, without Graphviz
+
+`bun run test`, on the same three commits (Graphviz is missing, so the DOT tests fail):
+
+| Commit | Pass | Fail |
+|---|---|---|
+| main `ed8d9fe` | 841 | 100 |
+| follow-up to #40 `e29c63a` | 847 | 100 |
+| #41 `72aa003` | 863 | 100 |
+
+The failing tests were listed by name for each run and compared: the same 100 fail on all three, none more and none fewer. They are the DOT profiles and the native verifiers that need Graphviz (27 flow profile, 14 native quality verifier, 6 sequence profile, 5 entities profile, 4 structure helpers, 4 entity field badge ownership, 3 circular profile, 3 DOT scene adapter, and 34 single tests). All 100 pass on Linux.
+
+`bun run typecheck` and `bun run check:source` pass on every commit of both branches (run commit by commit, see below). `bun run test:package` needs `dist`, which only the Linux run builds, so it is not counted on macOS.
+
+## Every new commit on its own
+
+The tests a commit adds, run at that commit (`CI=true bun test <files>` on macOS), and `typecheck` and `check:source` at each of the 12 commits, all passing:
+
+| Commit | Test files | Result |
+|---|---|---|
+| `f89b67f` | architecture-page-fixes.test.ts | 1 pass 0 fail |
+| `055ff1f` | architecture-page-fixes.test.ts | 2 pass 0 fail |
+| `7b9f81d` | architecture-page-fixes.test.ts | 3 pass 0 fail |
+| `014a471` | architecture-page-fixes.test.ts | 4 pass 0 fail |
+| `14385ba` | source-paths.test.ts | 5 pass 0 fail |
+| `ae724fa` | architecture-page-fixes.test.ts | 5 pass 0 fail |
+| `28731b1` | architecture-feedback-fixes.test.ts | 2 pass 0 fail |
+| `533df42` | architecture-feedback-fixes.test.ts architecture-svg.test.ts | 63 pass 0 fail |
+| `1be366d` | architecture-feedback-fixes.test.ts | 4 pass 0 fail |
+| `8e3cc41` | architecture-feedback-fixes.test.ts architecture-svg.test.ts | 65 pass 0 fail |
+
+`e29c63a` and `72aa003` are changelog lines and have no test. The two merges (`a2a56f5`, `93ce57f`) are covered by the Linux runs of the tip.
+
+## Tests that fail without a fix
+
+Each fix was checked by running its test against the code before it. In the table of the page `review.html` each case is run in Chromium and Playwright WebKit, before (`b80f9c9`) and after (`72aa003`):
+
+| Case | Where | Chromium before | Chromium after | WebKit before | WebKit after |
+|---|---|---|---|---|---|
+| A1 a rule stays in view on a phone | 4 rules, 2 orders, 3 sizes | 10 of 24 | 24 of 24 | 10 of 24 | 24 of 24 |
+| A2 address after a rule | 3 sizes | 0 of 3 | 3 of 3 | 0 of 3 | 3 of 3 |
+| A3 focus on walkthrough buttons | 3 sizes | 0 of 3 | 3 of 3 | 0 of 3 | 3 of 3 |
+| A4 no empty walkthrough box | 3 sizes | 0 of 3 | 3 of 3 | 0 of 3 | 3 of 3 |
+| A6 wording of a line with no direction | standalone and inline, 3 sizes | 0 of 6 | 6 of 6 | 0 of 6 | 6 of 6 |
+| B1 risk and question on one short line | 3 sizes | 0 of 3 | 3 of 3 | 0 of 3 | 3 of 3 |
+| B4 focus after picking a feedback item | 1 and 30 items, standalone and inline, 3 sizes | 0 of 12 | 12 of 12 | 0 of 12 | 12 of 12 |
+
+At 1440 wide the panel is a column beside the drawing, so some A1 runs pass before. No page error was raised in any run. The screenshots of every run, 117 files with `results.json`, are in `images/recheck/`. A5 (source paths), B2 (the omissions) and B3 (the notes) are not pictures; their before and after text is in `review.html`.
+
+A5, the status of each cited path before and after, from `checkSourcePaths` on a repository with `src/index.ts`:
+
+| Cited | Before | After |
+|---|---|---|
+| `src/index.ts` | found | found |
+| `src/./index.ts` | missing | found |
+| `src//index.ts` | missing | found |
+| `./src/./` | missing | found |
+| `src/index.ts/` | found | not checked |
+| `src/[ab].ts` | missing | not checked |
+| `src/*.ts` | not checked | not checked |
+| `src/gone.ts` | missing | missing |
+| `src/gone/` | missing | missing |
+
+## SVG output is unchanged
+
+The five architecture fixtures in `fixtures/visual/architecture/`, drawn at the automatic width, at 640 and at 1500, are byte-identical on main, on the follow-up and on #41. No exception. None of the fixtures has feedback, and nothing in the SVG path changed for documents without feedback. A document with feedback changes only where two marks used to be drawn on each other.
+
+## Marks that cannot overlap
+
+300 random documents (one to three zones, up to 15 boxes, random lines, both a risk and a question about every line): marks overlapped in 290 of them with the old placement and in none with the new one, and no layout warning was needed. The warning path (`Feedback mark on "..." could not clear every box and line`) was not reached by any document I could build, so no test covers it.
+
+## Privacy
+
+Searched the author, committer and message of every commit of both branches since `ed8d9fe` and `b80f9c9`, the diff of each commit, the 12 patch files, both PR descriptions, `checks.md`, `review.html`, the earlier-round page and the example pages, for the names of the client work, the company, local paths, home folders and AI attribution trailers. Nothing found. The only address is `96085297+ChrisTeceno@users.noreply.github.com` (the commits' author and committer; one merge commit of GitHub's own has `noreply@github.com` as committer, and it is not ours). `shop@example.com` appears in a fixture.
+
+## Patches
+
+`patches/3/` has the follow-up (`git am` in order on `ed8d9fe`, 0001 to 0007; the tip tree is `d638582`). `patches/2/` has the changes to #41: `0000` is the diff of the first merge (`b80f9c9` to `a2a56f5`), `0001` to `0004` are the four fixes (`git am`), `0005` is the diff of the second merge and `0006` is the changelog line. The merges are diffs, because `git format-patch` does not write merge commits; apply `0000` and `0005` with `git apply` and commit them as merges of `architecture-page-fixes`. Each series was applied to a clean clone and the result has the same tree as the branch tip (`d638582` and `b6a45ad`).
+
+## What the owner suggested that was not done as written
+
+- **A1.** Calling `reveal(...)` in the rule handler was not enough. With the drawing zoomed first, the card was low in the window and only a sliver of it lay above the docked panel, so the part stayed clipped. A zoomed card is now brought up when no part is visible in the sliver; at 100% zoom, and when a part is visible, nothing moves, so the existing test "leaves the page where it is when the selected part can be seen already" passes unchanged.
+- **B4.** The review asks for focus on the Close button of the details or the visible selected detail. That contradicts an assertion in #41's own test (`architecture-svg.test.ts`, about line 1510, "activeElement is data-feedback-pick one-store"), which I changed to say focus is inside the details and not on a list button. The omission expectation at about line 1489 changed for B2. No test of #42 changed. The empty focus with a single item reproduces in the standalone page only, not in the inline one.
+- **A5.** `src/index.ts/` is reported as not checked and not as missing, because it names a file with a folder's slash and neither answer is right about the file.
+- **CI on the head** cannot be started from here (no push access), so it is untested on x64 GitHub runners.
+- **Not done on purpose.** Dimming of a hidden scope (follow-up in the description of #41); the rule button also loses focus after being pressed (`renderInvariants()` rebuilds it), which the review does not name.
+- WebKit ran on Linux only, not on macOS in this setup.
+
+# Earlier rounds
+
 Main is `000bd68` (the merge of #42, 2026-12-17; fetched again from GitHub on 2026-12-18, read only, and it has not moved). The first pull request (#40) is `architecture-page-improvements` at `54bd6d0`. The second (#41) is `architecture-concern-markers`; it was at `95cf470`, and its new tip is `b80f9c9`: the merge of `54bd6d0` (`65f56e2`, no rebase, nothing rewritten) and three commits after it, `700dcd6` (feedback moves from 1.7.0 to the new 1.8.0), `9d55646` (the version pins) and `b80f9c9` (a fix, with a test that fails without it). Everything below is about #41 and its tip, except the last section, "Earlier rounds", which is what this file held before and which the description of #40 still links to.
 
 ## Linux, with Graphviz
@@ -454,3 +677,4 @@ Checked on `95cf470` against the code before it (`5a8636f`) and against main.
 | Example page at 1440 and 390 px (touch at 390) | a risk picked, then an open question picked, each zoomed in three times (255% and 338%): the right boxes stay lit, no page error, no network request, no sideways scrolling |
 | Pictures retaken | `5-risk-picked-desktop.jpg` and `5-risk-picked-phone.jpg`, where the list heading and panel text changed. The two mark pictures are byte-identical to the earlier ones, so they stay |
 | Privacy search of the commits, pages and texts | no client or company names and no local paths; the only address is the GitHub noreply one |
+

@@ -1,0 +1,102 @@
+From 8e3cc4199f7af22b6087564128f87ea7976307ad Mon Sep 17 00:00:00 2001
+From: Chris Teceno <96085297+ChrisTeceno@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 11:32:07 -0600
+Subject: [PATCH 4/4] Focus the details of a picked feedback item and scroll
+ them into view
+
+The pick put focus on its list button, which a single-item list does not have
+after the pick and a long list leaves far below the window. Focus now goes to
+the Close button of the details (the details strip inline), scrolled into
+view, and closing an item returns focus to it in the list.
+---
+ src/presentation/architecture-html.ts         | 10 ++++--
+ .../architecture-feedback-fixes.test.ts       | 31 +++++++++++++++++++
+ tests/presentation/architecture-svg.test.ts   |  3 +-
+ 3 files changed, 40 insertions(+), 4 deletions(-)
+
+diff --git a/src/presentation/architecture-html.ts b/src/presentation/architecture-html.ts
+index 4da9ecb..b6340b8 100644
+--- a/src/presentation/architecture-html.ts
++++ b/src/presentation/architecture-html.ts
+@@ -994,9 +994,13 @@ const RUNTIME_SCRIPT=`(function(){
+     activeFeedbackId=activeFeedbackId===id?null:id;
+     clearSelection();activeInvariantId=null;activeFlowId=null;activeStepId=null;
+     renderInvariants();renderFlows();applyHighlight();syncQuery();
+-    const host=MODE==='inline'?detailStripEl:inspectorEl;
+-    [...host.querySelectorAll('[data-feedback-pick]')].find(btn=>btn.getAttribute('data-feedback-pick')===id)?.focus({preventScroll:true});
+     reveal(...pickedParts());
++    // a picked item opens its details above a list that can be long, so the focus goes to them, to their Close button when there is one; closing it returns to the item in the list
++    const host=MODE==='inline'?detailStripEl:inspectorEl;
++    const target=activeFeedbackId?host.querySelector('[data-close-details]')||host:[...host.querySelectorAll('[data-feedback-pick]')].find(btn=>btn.getAttribute('data-feedback-pick')===id);
++    if(!target)return;
++    target.focus({preventScroll:true});
++    target.scrollIntoView({block:'nearest',inline:'nearest'});
+   }
+ 
+   function renderDetails(view,focusId){
+@@ -1454,7 +1458,7 @@ export function renderArchitectureHtml(input:Document|Document[],options:Archite
+  const canvas=`<div class="arch-canvas-card">${rendered.map((r,i)=>`<div class="arch-view${i===0?' is-active':''}" data-view-index="${i}">${r.svg.trim()}</div>`).join('')}</div>`;
+  const main=mode==='standalone'
+   ?`<section id="arch-flows" class="arch-flows" hidden></section><div class="arch-main"><div class="arch-canvas"><div id="arch-zoom" class="arch-zoom" role="group" aria-label="Zoom the drawing"><button type="button" class="arch-btn" data-zoom="out" aria-label="Zoom out">−</button><span class="arch-zoom-level" role="status">100%</span><button type="button" class="arch-btn" data-zoom="in" aria-label="Zoom in">+</button><button type="button" class="arch-btn" data-zoom="fit" aria-label="Fit the whole drawing">Fit</button></div>${canvas}</div><aside id="arch-inspector" class="arch-inspector" tabindex="-1" aria-live="polite"></aside></div>`
+-  :`${canvas}<div class="arch-detail-strip"><div id="arch-detail-text" class="arch-detail-text"></div></div>`;
++  :`${canvas}<div class="arch-detail-strip"><div id="arch-detail-text" class="arch-detail-text" tabindex="-1"></div></div>`;
+ 
+  const script=RUNTIME_SCRIPT
+   .replace('/*__PPTX__*/','const buildArchitecturePptx=('+buildArchitecturePptx.toString()+');')
+diff --git a/tests/presentation/architecture-feedback-fixes.test.ts b/tests/presentation/architecture-feedback-fixes.test.ts
+index bec662f..4dde5ce 100644
+--- a/tests/presentation/architecture-feedback-fixes.test.ts
++++ b/tests/presentation/architecture-feedback-fixes.test.ts
+@@ -112,4 +112,35 @@ describe('feedback marks: owner review of #41',()=>{
+    }
+   }finally{await browser.close();}
+  },30_000);
++ it('moves the focus to the details of the feedback item that was picked and shows them, with one item and with thirty',async()=>{
++  const items=(n:number):Visual=>({...two,feedback:Array.from({length:n},(_,i)=>({id:'f'+i,kind:i%2?'question' as const:'risk' as const,text:'Item '+i+' about the line',detail:'Detail '+i+' says more.',scope:['wc']}))});
++  const browser=await chromium.launch({headless:true});
++  try{
++   for(const mode of ['standalone','inline'] as const){
++    for(const n of [1,30]){
++     const page=renderArchitectureHtml(createVisualDocument(items(n),'test:focus','1.8.0'),{mode});expect(page.ok).toBe(true);if(!page.ok)throw new Error();
++     const tab=await browser.newPage({viewport:{width:900,height:700}});
++     await tab.setContent(page.html,{waitUntil:'load'});
++     const panel=mode==='standalone'?'#arch-inspector':'#arch-detail-text',last='f'+(n-1);
++     /** Where the focus is, and whether it is on screen and the title of the picked item is shown in full inside the details. */
++     const state=()=>tab.evaluate(([panel,title])=>{
++      const host=document.querySelector(panel!)!,on=document.activeElement!,rect=(el:Element)=>el.getBoundingClientRect();
++      const shown=(el:Element)=>{const q=rect(el),h=rect(host);return q.top>=0&&q.bottom<=innerHeight&&q.top>=h.top-1&&q.bottom<=h.bottom+1;};
++      const heading=[...host.querySelectorAll('strong,.arch-insp-title')].find(el=>el.textContent===title);
++      return {inside:host.contains(on),pick:on.hasAttribute('data-feedback-pick'),focusShown:rect(on).top<innerHeight&&rect(on).bottom>0&&rect(on).right>0&&rect(on).left<innerWidth,titleShown:Boolean(heading)&&shown(heading!)};
++     },[panel,'Item '+(n-1)+' about the line']);
++     await tab.locator(panel+' [data-feedback-pick="'+last+'"]').focus();
++     await tab.keyboard.press('Enter');
++     expect([mode,n,JSON.stringify(await state())].join(' ')).toBe([mode,n,JSON.stringify({inside:true,pick:false,focusShown:true,titleShown:true})].join(' '));
++     // Enter on the same item again closes it, and the focus stays on that item in the list, in sight; the details of a lone item have no list
++     if(mode==='standalone'&&n===1){expect(await tab.locator(panel+' [data-feedback-pick]').count()).toBe(0);await tab.close();continue;}
++     await tab.locator(panel+' [data-feedback-pick="'+last+'"]').focus();
++     await tab.keyboard.press('Enter');
++     const back=await tab.evaluate(panel=>{const on=document.activeElement!,q=on.getBoundingClientRect(),h=document.querySelector(panel)!.getBoundingClientRect();return [on.getAttribute('data-feedback-pick'),q.top>=0&&q.bottom<=innerHeight&&q.top>=h.top-1&&q.bottom<=h.bottom+1];},panel);
++     expect([mode,n,JSON.stringify(back)].join(' ')).toBe([mode,n,JSON.stringify([last,true])].join(' '));
++     await tab.close();
++    }
++   }
++  }finally{await browser.close();}
++ },60_000);
+ });
+diff --git a/tests/presentation/architecture-svg.test.ts b/tests/presentation/architecture-svg.test.ts
+index 48399cd..0884928 100644
+--- a/tests/presentation/architecture-svg.test.ts
++++ b/tests/presentation/architecture-svg.test.ts
+@@ -1507,7 +1507,8 @@ describe('architecture PPTX download',()=>{
+      for(const part of ['One <b>store</b>','No copy & no restore test.','Order store','saves order (Web shop → Order store)'])expect(await details.innerText()).toContain(part);
+      expect(await lit()).toEqual(['store','web']);
+      expect(await tab.locator('.uxb-edge.is-hit').evaluateAll(els=>els.map(el=>el.getAttribute('data-id')))).toEqual(['save']);
+-     expect(await tab.evaluate(()=>document.activeElement!.getAttribute('data-feedback-pick'))).toBe('one-store');
++     // the focus is in the details of the item, not on the button that was pressed, which can lie far down a long list
++     expect(await tab.evaluate(panel=>{const on=document.activeElement!;return [document.querySelector(panel)!.contains(on),on.hasAttribute('data-feedback-pick')];},panel)).toEqual([true,false]);
+      await tab.locator('.uxb-node[data-id="audit"]').hover();
+      expect(await lit()).toEqual(['store','web']);
+      if(mode==='standalone'){
+-- 
+2.55.0
+

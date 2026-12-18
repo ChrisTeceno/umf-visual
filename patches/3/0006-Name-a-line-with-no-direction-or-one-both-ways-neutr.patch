@@ -1,0 +1,144 @@
+From ae724fabf5d85b2d967d700a8551dc1df597f966 Mon Sep 17 00:00:00 2001
+From: Chris Teceno <96085297+ChrisTeceno@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 11:08:11 -0600
+Subject: [PATCH 6/7] Name a line with no direction, or one both ways,
+ neutrally in a box's details
+
+A box said it used the other end of a line that was authored with directed:
+false, and listed a two-way line as Uses and Used by. Such lines now sit under
+Connected, named by both ends with the same text the line inspector uses.
+---
+ src/presentation/architecture-html.ts         | 24 +++++++++-----
+ .../architecture-page-fixes.test.ts           | 31 ++++++++++++++++++-
+ 2 files changed, 47 insertions(+), 8 deletions(-)
+
+diff --git a/src/presentation/architecture-html.ts b/src/presentation/architecture-html.ts
+index 401ddd4..b6fb948 100644
+--- a/src/presentation/architecture-html.ts
++++ b/src/presentation/architecture-html.ts
+@@ -451,8 +451,15 @@ const PPTX_CLICK=`const pptxBtn=document.getElementById('arch-download-pptx');
+     document.body.appendChild(a);a.click();a.remove();
+     setTimeout(function(){URL.revokeObjectURL(url);},1500);
+   });`;
++/** The two ends of a line as one text, as the page and the PowerPoint notes both name it: `↔` for a line both ways, `→` for one way, `–` for a line that names no direction. A part is named after its box. The page script embeds this function, so it uses nothing outside itself. */
++function lineEndsText(nodes:Record<string,{label:string;partLabels:Record<string,string>}>,e:Pick<RuntimeEdge,'from'|'to'|'fromPart'|'toPart'|'directed'|'bidirectional'>):string {
++ const end=(id:string,part?:string)=>(nodes[id]?.label||id)+(part?' › '+(nodes[id]?.partLabels[part]||part):'');
++ return end(e.from,e.fromPart)+(e.bidirectional?' ↔ ':e.directed?' → ':' – ')+end(e.to,e.toPart);
++}
++
+ const RUNTIME_SCRIPT=`(function(){
+   /*__PPTX__*/
++  /*__LINE_ENDS__*/
+   const VIEWS=window.__UMF_ARCH_VIEWS__||[];
+   const MODE=window.__UMF_ARCH_MODE__||'standalone';
+   const MATURITY=window.__UMF_ARCH_MATURITY__||[];
+@@ -920,10 +927,7 @@ const RUNTIME_SCRIPT=`(function(){
+   function moreText(item){
+     return (item.attributes||[]).map(a=>'<div><strong>'+esc(a.label)+':</strong> '+esc(a.value)+'</div>').join('')+(item.artifacts?.length?pathChips(item.artifacts):'');
+   }
+-  function lineEnds(view,e){
+-    const end=(id,part)=>(view.nodes[id]?.label||id)+(part?' › '+(view.nodes[id]?.partLabels[part]||part):'');
+-    return end(e.from,e.fromPart)+(e.bidirectional?' ↔ ':e.directed?' → ':' – ')+end(e.to,e.toPart);
+-  }
++  function lineEnds(view,e){return lineEndsText(view.nodes,e);}
+   function lineButton(e,html){return '<button type="button" class="arch-line" data-edge-pick="'+esc(e.id)+'">'+html+'</button>';}
+   function edgeBadge(e){return [e.maturity?stageLabel(e.maturity):'',e.statusLabel||e.status||'',e.forbidden?'not allowed':e.kind||''].filter(Boolean).join(' · ')||'line';}
+   function zoneNote(zone){
+@@ -970,8 +974,11 @@ const RUNTIME_SCRIPT=`(function(){
+     const partLabel=(id,part)=>view.nodes[id]?.partLabels[part]||part;
+     const endName=(id,part)=>(view.nodes[id]?.label||id)+(part?' › '+partLabel(id,part):'');
+     const ownPart=(id,part)=>part?' ('+partLabel(id,part)+')':'';
+-    const uses=n?visEdges.filter(e=>e.from===n.id&&!e.forbidden).map(e=>({target:endName(e.to,e.toPart)+ownPart(e.from,e.fromPart),label:e.label,implicit:e.implicit,edge:e})):[];
+-    const usedBy=n?visEdges.filter(e=>e.to===n.id&&!e.forbidden).map(e=>({source:endName(e.from,e.fromPart)+ownPart(e.to,e.toPart),label:e.label,implicit:e.implicit,edge:e})):[];
++    // only a line with a direction is something a box uses or is used by; the others are connections, named by both ends as the line inspector does
++    const oneWay=e=>e.directed&&!e.bidirectional;
++    const uses=n?visEdges.filter(e=>e.from===n.id&&!e.forbidden&&oneWay(e)).map(e=>({target:endName(e.to,e.toPart)+ownPart(e.from,e.fromPart),label:e.label,implicit:e.implicit,edge:e})):[];
++    const usedBy=n?visEdges.filter(e=>e.to===n.id&&!e.forbidden&&oneWay(e)).map(e=>({source:endName(e.from,e.fromPart)+ownPart(e.to,e.toPart),label:e.label,implicit:e.implicit,edge:e})):[];
++    const joined=n?visEdges.filter(e=>(e.from===n.id||e.to===n.id)&&!e.forbidden&&!oneWay(e)):[];
+     const forbidden=n?visEdges.filter(e=>(e.from===n.id||e.to===n.id)&&e.forbidden):[];
+     const drillIndex=n?.drilldown?VIEWS.findIndex(v=>v.id===n.drilldown||v.docId===n.drilldown):-1;
+     const linksHtml=n?linkChips(sourceLinks(n,visEdges)):'';
+@@ -991,6 +998,7 @@ const RUNTIME_SCRIPT=`(function(){
+         const relParts=[];
+         if(uses.length)relParts.push('<strong>Uses:</strong> '+uses.map(u=>lineButton(u.edge,esc(u.target)+(u.implicit&&u.label?' ('+esc(u.label)+')':''))).join(', '));
+         if(usedBy.length)relParts.push('<strong>Used by:</strong> '+usedBy.map(u=>lineButton(u.edge,esc(u.source))).join(', '));
++        if(joined.length)relParts.push('<strong>Connected:</strong> '+joined.map(e=>lineButton(e,esc(lineEnds(view,e))+(e.implicit&&e.label?' ('+esc(e.label)+')':''))).join(', '));
+         if(forbidden.length)relParts.push('<strong>Forbidden:</strong> '+forbidden.map(f=>lineButton(f,esc(f.label||'no direct link'))).join(', '));
+         detailStripEl.innerHTML='<strong>'+esc(n.label)+'</strong>'
+           +(badge?' <span class="arch-badge">'+esc(badge)+'</span>':'')
+@@ -1035,10 +1043,11 @@ const RUNTIME_SCRIPT=`(function(){
+         for(const attr of (n.attributes||[])){
+           html+='<div class="arch-facet"><div class="arch-facet-label">'+esc(attr.label)+'</div><p class="arch-facet-val">'+esc(attr.value)+'</p></div>';
+         }
+-        if(uses.length||usedBy.length||forbidden.length){
++        if(uses.length||usedBy.length||joined.length||forbidden.length){
+           const lines=[];
+           if(uses.length)lines.push('<strong>Uses:</strong> '+uses.map(u=>lineButton(u.edge,esc(u.target)+(u.label?' — '+esc(u.label):''))).join('; '));
+           if(usedBy.length)lines.push('<strong>Used by:</strong> '+usedBy.map(u=>lineButton(u.edge,esc(u.source)+(u.label?' — '+esc(u.label):''))).join('; '));
++          if(joined.length)lines.push('<strong>Connected:</strong> '+joined.map(e=>lineButton(e,esc(lineEnds(view,e))+(e.label?' — '+esc(e.label):''))).join('; '));
+           if(forbidden.length)lines.push('<strong>Prohibited:</strong> '+forbidden.map(f=>lineButton(f,esc(f.label||'no direct link'))).join('; '));
+           html+='<div class="arch-facet"><div class="arch-facet-label">Connections</div><p class="arch-facet-val">'+lines.join('<br/>')+'</p></div>';
+         }
+@@ -1393,6 +1402,7 @@ export function renderArchitectureHtml(input:Document|Document[],options:Archite
+ 
+  const script=RUNTIME_SCRIPT
+   .replace('/*__PPTX__*/','const buildArchitecturePptx=('+buildArchitecturePptx.toString()+');')
++  .replace('/*__LINE_ENDS__*/','const lineEndsText=('+lineEndsText.toString()+');')
+   .replace('/*__PPTX_CLICK__*/',PPTX_CLICK);
+  const html=`<!DOCTYPE html>
+ <html lang="en">
+diff --git a/tests/presentation/architecture-page-fixes.test.ts b/tests/presentation/architecture-page-fixes.test.ts
+index f522da3..9529ff2 100644
+--- a/tests/presentation/architecture-page-fixes.test.ts
++++ b/tests/presentation/architecture-page-fixes.test.ts
+@@ -4,12 +4,17 @@ import {describe,expect,it} from 'bun:test';
+ import {readFileSync} from 'node:fs';
+ import {chromium,type Browser,type Page} from 'playwright';
+ import type {Document} from '@umf/core';
+-import {getVisual} from '../../src/extensions/visual';
++import {createVisualDocument,getVisual,type Visual} from '../../src/extensions/visual';
+ import {renderArchitectureHtml} from '../../src/presentation';
+ 
+ const aiqInt=()=>JSON.parse(readFileSync('fixtures/visual/architecture/aiq-studio-internals.json','utf8')) as Document;
+ const portal=()=>JSON.parse(readFileSync('fixtures/visual/architecture/portal-platform.json','utf8')) as Document;
+ const aiqEco=()=>JSON.parse(readFileSync('fixtures/visual/architecture/aiq-studio-ecosystem.json','utf8')) as Document;
++/** A line one way, a line with no direction, and a line both ways, each beside a box that has the others. */
++const lines:Visual={id:'lines',kind:'flow',form:'architecture',title:'Lines',question:'Who talks to whom?',
++ groups:[{id:'z',label:'Zone',role:'zone',tier:1}],
++ nodes:[{id:'web',label:'Web shop',group:'z'},{id:'cart',label:'Cart',group:'z'},{id:'store',label:'Order store',group:'z'},{id:'audit',label:'Audit log',group:'z'}],
++ edges:[{id:'fill',from:'web',to:'cart',label:'adds item'},{id:'tie',from:'cart',to:'store',directed:false},{id:'sync',from:'store',to:'audit',bidirectional:true}]};
+ const standalone=(doc:Document)=>{const page=renderArchitectureHtml(doc,{mode:'standalone'});expect(page.ok).toBe(true);if(!page.ok)throw new Error(JSON.stringify(page.diagnostics));return page.html;};
+ /** A page in a fresh window; `tab.errors` lists what the page threw or logged as an error. */
+ async function open(browser:Browser,html:string,width:number,height:number,touch=false){
+@@ -110,4 +115,28 @@ describe('architecture page: owner review of #40',()=>{
+    }
+   }finally{await browser.close();}
+  },60_000);
++ it('does not say a box uses another when the line between them names no direction',async()=>{
++  const doc=createVisualDocument(lines,'test:lines','1.6.0');
++  const browser=await chromium.launch({headless:true});
++  try{
++   for(const mode of ['standalone','inline'] as const){
++    const page=renderArchitectureHtml(doc,{mode});expect(page.ok).toBe(true);if(!page.ok)throw new Error();
++    const tab=await open(browser,page.html,1440,900);
++    const read=async(id:string)=>{
++     await tab.locator('.arch-view.is-active .uxb-node[data-id="'+id+'"]').dispatchEvent('click');
++     return (await tab.locator(mode==='standalone'?'#arch-inspector':'#arch-detail-text').innerText()).replace(/\s+/g,' ');
++    };
++    const cart=await read('cart');
++    expect([mode,cart.includes('Used by: Web shop'),cart.includes('Uses:'),cart.includes('Connected: Cart – Order store')].join(' ')).toBe([mode,true,false,true].join(' '));
++    await tab.keyboard.press('Escape');
++    const store=await read('store');
++    expect([mode,store.includes('Uses:'),store.includes('Used by:'),store.includes('Cart – Order store'),store.includes('Order store ↔ Audit log')].join(' ')).toBe([mode,false,false,true,true].join(' '));
++    await tab.keyboard.press('Escape');
++    const web=await read('web');
++    expect([mode,web.includes('Uses: Cart'),web.includes('Connected:')].join(' ')).toBe([mode,true,false].join(' '));
++    expect(tab.errors).toEqual([]);
++    await tab.context().close();
++   }
++  }finally{await browser.close();}
++ },60_000);
+ });
+-- 
+2.55.0
+

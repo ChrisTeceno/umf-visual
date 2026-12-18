@@ -1,0 +1,70 @@
+From 533df42d02759c177e21f73e60ae64929dc43787 Mon Sep 17 00:00:00 2001
+From: Chris Teceno <96085297+ChrisTeceno@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 11:20:32 -0600
+Subject: [PATCH 2/4] Report the detail of a feedback item as not drawn in the
+ static SVG
+
+The SVG listed only /feedback/i/text for a marked item and said nothing about
+detail, which the tooltip leaves out. It now also lists /feedback/i/detail when
+the item has one, and the test that locked the omission in expects it.
+---
+ src/presentation/architecture-svg.ts                  |  8 +++++---
+ .../presentation/architecture-feedback-fixes.test.ts  | 11 +++++++++++
+ tests/presentation/architecture-svg.test.ts           |  2 +-
+ 3 files changed, 17 insertions(+), 4 deletions(-)
+
+diff --git a/src/presentation/architecture-svg.ts b/src/presentation/architecture-svg.ts
+index 9aef279..b331c38 100644
+--- a/src/presentation/architecture-svg.ts
++++ b/src/presentation/architecture-svg.ts
+@@ -299,9 +299,11 @@ export function renderArchitectureSvg(document:Document,options:ArchitectureSvgO
+  if(visual.steps?.length)omissions.push({sourcePath:BASE+'/steps',reason:'Walkthrough steps are not drawn by the static architecture SVG.'});
+  if(visual.flows?.length)omissions.push({sourcePath:BASE+'/flows',reason:'Named flows are not drawn by the static architecture SVG.'});
+  if(visual.invariants?.length)omissions.push({sourcePath:BASE+'/invariants',reason:'Top-level invariants are not drawn by the static architecture SVG.'});
+- (visual.feedback??[]).forEach((c,i)=>omissions.push(layout.feedbackMarks.some(m=>m.feedback.includes(c))
+-  ?{sourcePath:BASE+'/feedback/'+i+'/text',reason:'The static architecture SVG marks the boxes and lines in scope; the text is a tooltip on the mark.'}
+-  :{sourcePath:BASE+'/feedback/'+i,reason:'The feedback item names no drawn box or line, so the static architecture SVG has nothing to mark.'}));
++ (visual.feedback??[]).forEach((c,i)=>{
++  if(!layout.feedbackMarks.some(m=>m.feedback.includes(c))){omissions.push({sourcePath:BASE+'/feedback/'+i,reason:'The feedback item names no drawn box or line, so the static architecture SVG has nothing to mark.'});return;}
++  omissions.push({sourcePath:BASE+'/feedback/'+i+'/text',reason:'The static architecture SVG marks the boxes and lines in scope; the text is a tooltip on the mark.'});
++  if(c.detail)omissions.push({sourcePath:BASE+'/feedback/'+i+'/detail',reason:'The static architecture SVG does not draw the detail of a feedback item, and the tooltip on the mark leaves it out.'});
++ });
+  if(visual.annotations?.length)omissions.push({sourcePath:BASE+'/annotations',reason:'Free-text annotations are not drawn by the architecture SVG.'});
+  for(const imp of layout.implicitEdges)omissions.push({sourcePath:BASE+'/edges/'+imp.index,reason:'Implicit edge is omitted from static wires and surfaced in interactive focus and text equivalents.'});
+  for(const n of visual.nodes??[])if(n.shape&&n.shape!=='rectangle'&&n.shape!=='rounded-rectangle')omissions.push({sourcePath:BASE+'/nodes/'+nodeIndex.get(n.id)+'/shape',reason:'Architecture boxes are rounded rectangles; the declared shape is not drawn.'});
+diff --git a/tests/presentation/architecture-feedback-fixes.test.ts b/tests/presentation/architecture-feedback-fixes.test.ts
+index 7576f78..2ec1b7a 100644
+--- a/tests/presentation/architecture-feedback-fixes.test.ts
++++ b/tests/presentation/architecture-feedback-fixes.test.ts
+@@ -78,4 +78,15 @@ describe('feedback marks: owner review of #41',()=>{
+    expect(new Set(marks.map(m=>m.x+','+m.y)).size).toBe(2);
+   }
+  });
++ it('reports the detail of a marked feedback item as not drawn in the static SVG, and only when there is one',()=>{
++  const visual:Visual={...two,feedback:[
++   {id:'slow',kind:'risk',text:'Slow',detail:'Every call waits for the cart to answer.',scope:['wc']},
++   {id:'owner',kind:'question',text:'Who owns it?',scope:['wc']},
++   {id:'orphan',kind:'question',text:'Who pays?',detail:'It is about the whole design.'}]};
++  const {omissions,svg}=draw(visual);
++  const feedback=omissions.filter(o=>o.sourcePath.includes('/feedback/')).map(o=>o.sourcePath.split('/feedback/')[1]);
++  expect(feedback).toEqual(['0/text','0/detail','1/text','2']);
++  expect(omissions.find(o=>o.sourcePath.endsWith('/feedback/0/detail'))!.reason).toContain('does not draw the detail');
++  expect(svg).not.toContain('Every call waits');
++ });
+ });
+diff --git a/tests/presentation/architecture-svg.test.ts b/tests/presentation/architecture-svg.test.ts
+index 7f2c995..48399cd 100644
+--- a/tests/presentation/architecture-svg.test.ts
++++ b/tests/presentation/architecture-svg.test.ts
+@@ -1486,7 +1486,7 @@ describe('architecture PPTX download',()=>{
+    expect(svg).toContain('<title>Risk: One &lt;b&gt;store&lt;/b&gt;\nRisk: Slow writes</title>');
+    expect(layout.legend.items.filter(i=>i.kind==='feedback').map(i=>i.label)).toEqual(['Risk','Open question']);
+    const at=(i:number)=>omissions.filter(o=>o.sourcePath.startsWith('/extensions/umf.visual/feedback/'+i)).map(o=>o.sourcePath.split('/feedback/')[1]);
+-   expect([0,1,2,3,4].map(at)).toEqual([['0/text'],['1/text'],['2/text'],['3'],['4']]);
++   expect([0,1,2,3,4].map(at)).toEqual([['0/text','0/detail'],['1/text'],['2/text'],['3'],['4']]);
+    const plain=draw(doc());
+    expect(plain.layout.feedbackMarks).toEqual([]);expect(plain.svg).not.toContain('uxb-feedback');
+    expect(plain.svg).toBe(draw(createVisualDocument(base,'test:shop','1.6.0')).svg);
+-- 
+2.55.0
+

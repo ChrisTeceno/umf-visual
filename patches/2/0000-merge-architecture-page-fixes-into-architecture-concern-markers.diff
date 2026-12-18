@@ -1,0 +1,366 @@
+diff --git a/docs/contracts/CONTRACT-083-visual-vocabulary.md b/docs/contracts/CONTRACT-083-visual-vocabulary.md
+index 071b964..0889505 100644
+--- a/docs/contracts/CONTRACT-083-visual-vocabulary.md
++++ b/docs/contracts/CONTRACT-083-visual-vocabulary.md
+@@ -296,9 +296,9 @@ and gives each cited text one status:
+ 
+ | Status | Meaning |
+ |---|---|
+-| `found` | A file or folder with that path exists at the commit. A trailing `:12`, `:12-20` or `#part` is ignored |
++| `found` | A file or folder with that path exists at the commit. A trailing `:12`, `:12-20` or `#part` is ignored, and so are `.` segments and doubled slashes (`src/./index.ts` is `src/index.ts`). A trailing slash needs a folder |
+ | `missing` | The text reads as a repository path and nothing is there |
+-| `not-checked` | The text does not read as one (free text, an address, an absolute path, a pattern, a bare name that is not at the top, or a first folder the repository does not have and no file extension); `reason` says which |
++| `not-checked` | The text does not read as one (free text, an address, an absolute path, a pattern such as `src/*.ts` or `src/[ab].ts` unless a file has exactly that name, a trailing slash on a file, a bare name that is not at the top, or a first folder the repository does not have and no file extension); `reason` says which |
+ 
+ The result is advisory: `artifacts[]` is free text and a visual stays valid whatever it
+ reports. The check reads local git objects only, starts no shell, does not fetch, and
+diff --git a/src/node/source-paths.ts b/src/node/source-paths.ts
+index fac42c3..44429c2 100644
+--- a/src/node/source-paths.ts
++++ b/src/node/source-paths.ts
+@@ -37,18 +37,22 @@ function git(repository:string,args:string[]):Promise<{ok:boolean;out:string;err
+  });
+ }
+ 
+-function classify(artifact:string,known:ReadonlySet<string>):Pick<SourcePathEntry,'status'|'path'|'reason'> {
+- const tidy=(text:string)=>text.replace(/^(?:\.\/)+/,'').replace(/\/+$/,'');
++function classify(artifact:string,known:ReadonlySet<string>,folders:ReadonlySet<string>):Pick<SourcePathEntry,'status'|'path'|'reason'> {
++ // dot segments and doubled slashes read as the path without them; a leading `/` is kept, so that it still reads as not relative
++ const tidy=(text:string)=>(text.startsWith('/')?'/':'')+text.split('/').filter(part=>part&&part!=='.').join('/');
+  const whole=tidy(artifact.trim());
+  // `file.ts:12`, `file.ts:12-20` and `file.md#part` cite a place in a file
+  const path=tidy(whole.replace(/#.*$/,'').replace(/(?::\d+(?:[-:]\d+)*)$/,''));
+- for(const candidate of [whole,path])if(known.has(candidate))return {status:'found',path:candidate};
++ // a trailing slash names a folder
++ const folder=/\/$/.test(artifact.trim());
++ for(const candidate of [whole,path])if(known.has(candidate)&&(!folder||folders.has(candidate)))return {status:'found',path:candidate};
+  const skip=(reason:string)=>({status:'not-checked' as const,reason});
++ if(folder&&known.has(path))return skip('Names a folder, but this is a file.');
+  if(!path)return skip('No path.');
+  if(/\s/.test(path))return skip('Free text.');
+  if(/^[a-z][a-z0-9+.-]*:/i.test(path))return skip('An address or label, not a path in the repository.');
+  if(/^[/~]/.test(path)||path.split('/').includes('..'))return skip('Not relative to the top of the repository.');
+- if(/[*?{}<>|\\]/.test(path))return skip('A pattern, not one path.');
++ if(/[*?[\]{}<>|\\]/.test(path))return skip('A pattern, not one path.');
+  if(!path.includes('/'))return skip('A bare name that is not at the top of the repository.');
+  const first=path.slice(0,path.indexOf('/'));
+  // without a known top folder, only `folder/file.ext` reads as a path; `team/area` and `example.com/page.html` do not
+@@ -68,12 +72,14 @@ export async function checkSourcePaths(document:Document,options:SourcePathOptio
+  const commit=await git(repository,['rev-parse','--verify','--quiet',revision+'^{commit}']);
+  if(!commit.ok)return fail('SOURCE_PATH_REVISION','No commit '+JSON.stringify(revision)+' in this repository.');
+  const id=commit.out.trim();
+- const tree=await git(repository,['ls-tree','-r','-t','-z','--name-only','--full-tree',id]);
++ const tree=await git(repository,['ls-tree','-r','-t','-z','--full-tree',id]);
+  if(!tree.ok)return fail('SOURCE_PATH_REPOSITORY',tree.error);
+- const known=new Set(tree.out.split('\0').filter(Boolean));
++ // each record is `<mode> <type> <object>\t<path>`; a folder is a tree, or a submodule
++ const records=tree.out.split('\0').filter(Boolean).flatMap(record=>{const m=/^\d+ (\w+) \w+\t([\s\S]*)$/.exec(record);return m?[{type:m[1]!,path:m[2]!}]:[];});
++ const known=new Set(records.map(r=>r.path)),folders=new Set(records.filter(r=>r.type!=='blob').map(r=>r.path));
+  const entries:SourcePathEntry[]=[];
+  for(const list of ['groups','nodes','edges'] as const)(visual[list]??[]).forEach((item,i)=>(item.artifacts??[]).forEach((artifact,j)=>{
+-  entries.push({sourcePath:`/extensions/umf.visual/${list}/${i}/artifacts/${j}`,artifact,...classify(artifact,known)});
++  entries.push({sourcePath:`/extensions/umf.visual/${list}/${i}/artifacts/${j}`,artifact,...classify(artifact,known,folders)});
+  }));
+  return {ok:true,commit:id,entries};
+ }
+diff --git a/src/presentation/architecture-html.ts b/src/presentation/architecture-html.ts
+index f012a2e..00c4ed7 100644
+--- a/src/presentation/architecture-html.ts
++++ b/src/presentation/architecture-html.ts
+@@ -79,6 +79,8 @@ interface RuntimeView {
+ const SIDE_PANEL_PX=1200;
+ /** Size a box name reaches at the closest zoom of the standalone page, in pixels on screen. */
+ const MAX_NAME_PX=28;
++/** Under this many pixels of drawing above the docked panel, a revealed part has no room, and the page scrolls the drawing up first. */
++const MIN_SLOT_PX=160;
+ const MATURITY_CATALOG=ARCHITECTURE_MATURITY.map(id=>({id,label:MATURITY_MENU_LABEL[id]}));
+ function runtimeLinks(links:VisualNode['links']|VisualEdge['links']):RuntimeLink[]|undefined {
+  if(!links?.length)return;
+@@ -426,6 +428,7 @@ body.arch-standalone #arch-clear{order:-1}
+ .arch-detail-text{color:var(--arch-muted);line-height:1.4}
+ .arch-detail-text strong{color:var(--arch-fg)}
+ .arch-flows{background:var(--arch-card);border:1px solid var(--arch-border);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px}
++.arch-flows[hidden]{display:none}
+ .arch-flow-tabs{display:flex;flex-wrap:wrap;gap:6px}
+ .arch-flow-btn{appearance:none;text-align:left;background:var(--arch-surface);border:1px solid var(--arch-border);color:var(--arch-fg);border-radius:8px;padding:6px 10px;font-size:12px;font-weight:500;cursor:pointer}
+ .arch-flow-btn.is-active{border-color:var(--arch-primary);background:var(--arch-card);color:var(--arch-primary)}
+@@ -458,8 +461,15 @@ const PPTX_CLICK=`const pptxBtn=document.getElementById('arch-download-pptx');
+     document.body.appendChild(a);a.click();a.remove();
+     setTimeout(function(){URL.revokeObjectURL(url);},1500);
+   });`;
++/** The two ends of a line as one text, as the page and the PowerPoint notes both name it: `↔` for a line both ways, `→` for one way, `–` for a line that names no direction. A part is named after its box. The page script embeds this function, so it uses nothing outside itself. */
++function lineEndsText(nodes:Record<string,{label:string;partLabels:Record<string,string>}>,e:Pick<RuntimeEdge,'from'|'to'|'fromPart'|'toPart'|'directed'|'bidirectional'>):string {
++ const end=(id:string,part?:string)=>(nodes[id]?.label||id)+(part?' › '+(nodes[id]?.partLabels[part]||part):'');
++ return end(e.from,e.fromPart)+(e.bidirectional?' ↔ ':e.directed?' → ':' – ')+end(e.to,e.toPart);
++}
++
+ const RUNTIME_SCRIPT=`(function(){
+   /*__PPTX__*/
++  /*__LINE_ENDS__*/
+   const VIEWS=window.__UMF_ARCH_VIEWS__||[];
+   const MODE=window.__UMF_ARCH_MODE__||'standalone';
+   const MATURITY=window.__UMF_ARCH_MATURITY__||[];
+@@ -773,6 +783,10 @@ const RUNTIME_SCRIPT=`(function(){
+   function reveal(...els){
+     if(!canvasCard)return;
+     settlePanel();
++    // a zoomed card scrolls inside itself and clips what is above its top: low in the window it leaves only a sliver above the docked panel, so when no part is in it the card's top comes up, to show one there
++    const top=canvasCard.getBoundingClientRect().top,sliver=visibleArea();
++    const inSliver=el=>{const q=el.getBoundingClientRect(),x=(q.left+q.right)/2,y=(q.top+q.bottom)/2;return x>sliver.left&&x<sliver.right&&y>sliver.top&&y<sliver.bottom;};
++    if(zoom>1&&covered()>=0&&top>8&&sliver.floor-sliver.top<${MIN_SLOT_PX}&&!els.some(el=>el&&el.getClientRects().length&&inSliver(el)))window.scrollBy(0,top-8);
+     const room=visibleArea(),shown=fitting(els.filter(el=>el&&el.getClientRects().length),room.right-room.left-24,room.floor-24);
+     if(!shown.length)return;
+     const shift=(start,end,lo,hi)=>{
+@@ -931,10 +945,7 @@ const RUNTIME_SCRIPT=`(function(){
+   function moreText(item){
+     return (item.attributes||[]).map(a=>'<div><strong>'+esc(a.label)+':</strong> '+esc(a.value)+'</div>').join('')+(item.artifacts?.length?pathChips(item.artifacts):'');
+   }
+-  function lineEnds(view,e){
+-    const end=(id,part)=>(view.nodes[id]?.label||id)+(part?' › '+(view.nodes[id]?.partLabels[part]||part):'');
+-    return end(e.from,e.fromPart)+(e.bidirectional?' ↔ ':e.directed?' → ':' – ')+end(e.to,e.toPart);
+-  }
++  function lineEnds(view,e){return lineEndsText(view.nodes,e);}
+   function lineButton(e,html){return '<button type="button" class="arch-line" data-edge-pick="'+esc(e.id)+'">'+html+'</button>';}
+   function edgeBadge(e){return [e.maturity?stageLabel(e.maturity):'',e.statusLabel||e.status||'',e.forbidden?'not allowed':e.kind||''].filter(Boolean).join(' · ')||'line';}
+   function zoneNote(zone){
+@@ -998,8 +1009,11 @@ const RUNTIME_SCRIPT=`(function(){
+     const partLabel=(id,part)=>view.nodes[id]?.partLabels[part]||part;
+     const endName=(id,part)=>(view.nodes[id]?.label||id)+(part?' › '+partLabel(id,part):'');
+     const ownPart=(id,part)=>part?' ('+partLabel(id,part)+')':'';
+-    const uses=n?visEdges.filter(e=>e.from===n.id&&!e.forbidden).map(e=>({target:endName(e.to,e.toPart)+ownPart(e.from,e.fromPart),label:e.label,implicit:e.implicit,edge:e})):[];
+-    const usedBy=n?visEdges.filter(e=>e.to===n.id&&!e.forbidden).map(e=>({source:endName(e.from,e.fromPart)+ownPart(e.to,e.toPart),label:e.label,implicit:e.implicit,edge:e})):[];
++    // only a line with a direction is something a box uses or is used by; the others are connections, named by both ends as the line inspector does
++    const oneWay=e=>e.directed&&!e.bidirectional;
++    const uses=n?visEdges.filter(e=>e.from===n.id&&!e.forbidden&&oneWay(e)).map(e=>({target:endName(e.to,e.toPart)+ownPart(e.from,e.fromPart),label:e.label,implicit:e.implicit,edge:e})):[];
++    const usedBy=n?visEdges.filter(e=>e.to===n.id&&!e.forbidden&&oneWay(e)).map(e=>({source:endName(e.from,e.fromPart)+ownPart(e.to,e.toPart),label:e.label,implicit:e.implicit,edge:e})):[];
++    const joined=n?visEdges.filter(e=>(e.from===n.id||e.to===n.id)&&!e.forbidden&&!oneWay(e)):[];
+     const forbidden=n?visEdges.filter(e=>(e.from===n.id||e.to===n.id)&&e.forbidden):[];
+     const about=n||line?view.feedback.filter(c=>c.scope?.includes((n||line).id)):[];
+     const aboutHtml=about.length?feedbackList(about,true):'';
+@@ -1025,6 +1039,7 @@ const RUNTIME_SCRIPT=`(function(){
+         const relParts=[];
+         if(uses.length)relParts.push('<strong>Uses:</strong> '+uses.map(u=>lineButton(u.edge,esc(u.target)+(u.implicit&&u.label?' ('+esc(u.label)+')':''))).join(', '));
+         if(usedBy.length)relParts.push('<strong>Used by:</strong> '+usedBy.map(u=>lineButton(u.edge,esc(u.source))).join(', '));
++        if(joined.length)relParts.push('<strong>Connected:</strong> '+joined.map(e=>lineButton(e,esc(lineEnds(view,e))+(e.implicit&&e.label?' ('+esc(e.label)+')':''))).join(', '));
+         if(forbidden.length)relParts.push('<strong>Forbidden:</strong> '+forbidden.map(f=>lineButton(f,esc(f.label||'no direct link'))).join(', '));
+         detailStripEl.innerHTML='<strong>'+esc(n.label)+'</strong>'
+           +(badge?' <span class="arch-badge">'+esc(badge)+'</span>':'')
+@@ -1077,10 +1092,11 @@ const RUNTIME_SCRIPT=`(function(){
+         for(const attr of (n.attributes||[])){
+           html+='<div class="arch-facet"><div class="arch-facet-label">'+esc(attr.label)+'</div><p class="arch-facet-val">'+esc(attr.value)+'</p></div>';
+         }
+-        if(uses.length||usedBy.length||forbidden.length){
++        if(uses.length||usedBy.length||joined.length||forbidden.length){
+           const lines=[];
+           if(uses.length)lines.push('<strong>Uses:</strong> '+uses.map(u=>lineButton(u.edge,esc(u.target)+(u.label?' — '+esc(u.label):''))).join('; '));
+           if(usedBy.length)lines.push('<strong>Used by:</strong> '+usedBy.map(u=>lineButton(u.edge,esc(u.source)+(u.label?' — '+esc(u.label):''))).join('; '));
++          if(joined.length)lines.push('<strong>Connected:</strong> '+joined.map(e=>lineButton(e,esc(lineEnds(view,e))+(e.label?' — '+esc(e.label):''))).join('; '));
+           if(forbidden.length)lines.push('<strong>Prohibited:</strong> '+forbidden.map(f=>lineButton(f,esc(f.label||'no direct link'))).join('; '));
+           html+='<div class="arch-facet"><div class="arch-facet-label">Connections</div><p class="arch-facet-val">'+lines.join('<br/>')+'</p></div>';
+         }
+@@ -1134,7 +1150,8 @@ const RUNTIME_SCRIPT=`(function(){
+         const id=btn.getAttribute('data-inv');
+         activeInvariantId=activeInvariantId===id?null:id;
+         clearSelection();activeFlowId=null;activeStepId=null;activeFeedbackId=null;
+-        renderInvariants();renderFlows();applyHighlight();
++        renderInvariants();renderFlows();applyHighlight();syncQuery();
++        if(activeInvariantId)reveal(...pickedParts());
+       });
+     });
+   }
+@@ -1144,6 +1161,8 @@ const RUNTIME_SCRIPT=`(function(){
+     const view=currentView();
+     if(!view.flows.length){flowsContainer.hidden=true;flowsContainer.innerHTML='';return;}
+     flowsContainer.hidden=false;
++    // the buttons are rebuilt below, so the one the reader is on is found again by its attribute and value
++    const on=document.activeElement,held=on&&flowsContainer.contains(on)?['data-flow-pick','data-step-pick'].map(name=>[name,on.getAttribute(name)]).find(pair=>pair[1]!==null):null;
+     const fl=view.flows.find(f=>f.id===activeFlowId)||null;
+     let html='<div class="arch-flow-tabs"><span style="font-size:12px;font-weight:600;align-self:center;margin-right:4px">Flows:</span>';
+     html+='<button type="button" class="arch-flow-btn'+(!fl?' is-active':'')+'" data-flow-pick="">All components</button>';
+@@ -1164,6 +1183,7 @@ const RUNTIME_SCRIPT=`(function(){
+       if(fl.invariant)html+='<div class="arch-flow-inv"><strong>Key invariant:</strong> '+esc(fl.invariant)+'</div>';
+     }
+     flowsContainer.innerHTML=html;
++    if(held)[...flowsContainer.querySelectorAll('['+held[0]+']')].find(btn=>btn.getAttribute(held[0])===held[1])?.focus({preventScroll:true});
+     flowsContainer.querySelectorAll('[data-flow-pick]').forEach(btn=>{
+       btn.addEventListener('click',()=>{
+         const id=btn.getAttribute('data-flow-pick')||null;
+@@ -1439,6 +1459,7 @@ export function renderArchitectureHtml(input:Document|Document[],options:Archite
+  const script=RUNTIME_SCRIPT
+   .replace('/*__PPTX__*/','const buildArchitecturePptx=('+buildArchitecturePptx.toString()+');')
+   .replace('/*__FEEDBACK_LABEL__*/',JSON.stringify(FEEDBACK_LABEL))
++  .replace('/*__LINE_ENDS__*/','const lineEndsText=('+lineEndsText.toString()+');')
+   .replace('/*__PPTX_CLICK__*/',PPTX_CLICK);
+  const html=`<!DOCTYPE html>
+ <html lang="en">
+diff --git a/tests/node/source-paths.test.ts b/tests/node/source-paths.test.ts
+index a144315..d874abd 100644
+--- a/tests/node/source-paths.test.ts
++++ b/tests/node/source-paths.test.ts
+@@ -37,6 +37,18 @@ describe('source path check',()=>{
+   expect(await statuses(['shop/src/later.ts'])).toEqual({'shop/src/later.ts':'found'});
+   expect(await statuses(['shop/src/later.ts'],'first')).toEqual({'shop/src/later.ts':'missing'});
+  });
++ it('reads dot segments and a trailing slash the way a path is read, and does not call a pattern missing',async()=>{
++  expect(await statuses(['shop/./src/cart.ts','shop/src/./cart.ts:12','./shop/./src/','shop//src/cart.ts','shop/src/.//'])).toEqual({
++   'shop/./src/cart.ts':'found','shop/src/./cart.ts:12':'found','./shop/./src/':'found','shop//src/cart.ts':'found','shop/src/.//':'found'});
++  // a trailing slash names a folder: a file is not found by it, and a path that is nowhere stays missing
++  expect(await statuses(['shop/src/cart.ts/','shop/src/gone/'])).toEqual({'shop/src/cart.ts/':'not-checked','shop/src/gone/':'missing'});
++  const result=await checkSourcePaths(doc(['shop/src/cart.ts/']),{repository:repo,revision:'HEAD'});
++  expect(result).toMatchObject({ok:true,entries:[{status:'not-checked',reason:'Names a folder, but this is a file.'}]});
++  // a pattern or a set of names is unchecked, unless a file with exactly that name is there
++  expect(await statuses(['shop/src/[ac]art.ts','shop/src/c[a]rt.ts','shop/src/cart.ts[0]','pages/[id].tsx','pages/[slug].tsx'])).toEqual({
++   'shop/src/[ac]art.ts':'not-checked','shop/src/c[a]rt.ts':'not-checked','shop/src/cart.ts[0]':'not-checked','pages/[id].tsx':'found','pages/[slug].tsx':'not-checked'});
++  expect(await statuses(['/shop/src/cart.ts','/./shop/src/cart.ts'])).toEqual({'/shop/src/cart.ts':'not-checked','/./shop/src/cart.ts':'not-checked'});
++ });
+  it('does not call free text missing',async()=>{
+   const free=['Checkout team','https://example.com/a/b.ts','s3://bucket/key.json','mailto:shop@example.com','/etc/hosts','~/notes.md','../other/file.ts','shop/**/*.ts','orders.daily_totals','payments/checkout','example.com/docs/page.html','C:\\shop\\a.ts'];
+   expect(Object.values(await statuses(free))).toEqual(free.map(()=>'not-checked'));
+diff --git a/tests/presentation/architecture-page-fixes.test.ts b/tests/presentation/architecture-page-fixes.test.ts
+new file mode 100644
+index 0000000..9529ff2
+--- /dev/null
++++ b/tests/presentation/architecture-page-fixes.test.ts
+@@ -0,0 +1,142 @@
++// SPDX-License-Identifier: MIT OR Apache-2.0
++// Follow-up to the owner review of #40: each test fails on `ed8d9fe` without the fix named in its title.
++import {describe,expect,it} from 'bun:test';
++import {readFileSync} from 'node:fs';
++import {chromium,type Browser,type Page} from 'playwright';
++import type {Document} from '@umf/core';
++import {createVisualDocument,getVisual,type Visual} from '../../src/extensions/visual';
++import {renderArchitectureHtml} from '../../src/presentation';
++
++const aiqInt=()=>JSON.parse(readFileSync('fixtures/visual/architecture/aiq-studio-internals.json','utf8')) as Document;
++const portal=()=>JSON.parse(readFileSync('fixtures/visual/architecture/portal-platform.json','utf8')) as Document;
++const aiqEco=()=>JSON.parse(readFileSync('fixtures/visual/architecture/aiq-studio-ecosystem.json','utf8')) as Document;
++/** A line one way, a line with no direction, and a line both ways, each beside a box that has the others. */
++const lines:Visual={id:'lines',kind:'flow',form:'architecture',title:'Lines',question:'Who talks to whom?',
++ groups:[{id:'z',label:'Zone',role:'zone',tier:1}],
++ nodes:[{id:'web',label:'Web shop',group:'z'},{id:'cart',label:'Cart',group:'z'},{id:'store',label:'Order store',group:'z'},{id:'audit',label:'Audit log',group:'z'}],
++ edges:[{id:'fill',from:'web',to:'cart',label:'adds item'},{id:'tie',from:'cart',to:'store',directed:false},{id:'sync',from:'store',to:'audit',bidirectional:true}]};
++const standalone=(doc:Document)=>{const page=renderArchitectureHtml(doc,{mode:'standalone'});expect(page.ok).toBe(true);if(!page.ok)throw new Error(JSON.stringify(page.diagnostics));return page.html;};
++/** A page in a fresh window; `tab.errors` lists what the page threw or logged as an error. */
++async function open(browser:Browser,html:string,width:number,height:number,touch=false){
++ const tab=await (await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch})).newPage() as Page&{errors:string[]};
++ tab.errors=[];
++ tab.on('pageerror',e=>tab.errors.push(String(e)));
++ tab.on('console',m=>{if(m.type()==='error')tab.errors.push(m.text());});
++ await tab.setContent(html,{waitUntil:'load'});
++ return tab;
++}
++/** The same, at an address, so the page can read and rewrite its own query. */
++async function openAt(browser:Browser,html:string,query:string,width:number,height:number){
++ const tab=await (await browser.newContext({viewport:{width,height}})).newPage() as Page&{errors:string[]};
++ tab.errors=[];
++ tab.on('pageerror',e=>tab.errors.push(String(e)));
++ tab.on('console',m=>{if(m.type()==='error')tab.errors.push(m.text());});
++ await tab.route('https://arch.test/**',route=>route.fulfill({contentType:'text/html',body:html}));
++ await tab.goto('https://arch.test/page.html'+query);
++ return tab;
++}
++
++describe('architecture page: owner review of #40',()=>{
++ it('shows what a selected rule is about on a phone, clear of the panel, whichever of selecting and zooming comes first',async()=>{
++  const html=standalone(aiqEco()),rules=getVisual(aiqEco()).invariants!.filter(rule=>rule.scope?.length);
++  expect(rules.length).toBe(4);
++  const browser=await chromium.launch({headless:true});
++  try{
++   for(const order of ['select, then zoom','zoom, then select']){
++    for(const rule of rules){
++     const tab=await open(browser,html,390,800,true);
++     /** How many of the boxes the rule names have their middle in the card, above the docked panel. */
++     const seen=()=>tab.evaluate(ids=>{
++      const card=document.querySelector('.arch-canvas-card')!.getBoundingClientRect(),panel=document.getElementById('arch-inspector')!.getBoundingClientRect(),floor=panel.left>=card.right?innerHeight:Math.min(innerHeight,panel.top);
++      return ids.filter(id=>{
++       const q=document.querySelector('.arch-view.is-active .uxb-node[data-id="'+id+'"]')?.getBoundingClientRect();
++       if(!q)return false;
++       const x=q.left+q.width/2,y=q.top+q.height/2;
++       return x>card.left&&x<card.right&&y>Math.max(card.top,0)&&y<Math.min(card.bottom,floor);
++      }).length;
++     },rule.scope!);
++     const zoom=(kind:string)=>tab.locator('[data-zoom="'+kind+'"]').click({force:true});
++     if(order==='zoom, then select')for(let i=0;i<5;i++)await zoom('in');
++     await tab.locator('[data-inv="'+rule.id+'"]').click();
++     expect([order,rule.id,'select',(await seen())>0].join(' ')).toBe([order,rule.id,'select',true].join(' '));
++     for(const kind of ['in','in','in','in','in','out','out','fit']){
++      await zoom(kind);
++      expect([order,rule.id,kind,(await seen())>0].join(' ')).toBe([order,rule.id,kind,true].join(' '));
++     }
++     expect(tab.errors).toEqual([]);
++     await tab.context().close();
++    }
++   }
++  }finally{await browser.close();}
++ },120_000);
++ it('clears the walkthrough from the address when a rule is selected, so a shared link opens what the reader saw',async()=>{
++  const html=standalone(aiqInt()),flow=getVisual(aiqInt()).flows![0]!,rule=getVisual(aiqInt()).invariants![0]!;
++  const browser=await chromium.launch({headless:true});
++  try{
++   const tab=await openAt(browser,html,'?view=aiq-studio-internals',1440,900);
++   const query=(key:string)=>new URL(tab.url()).searchParams.get(key);
++   await tab.locator('[data-flow-pick="'+flow.id+'"]').click();
++   await tab.locator('[data-step-pick="'+flow.steps[0]!.id+'"]').click();
++   expect([query('flow'),query('step')]).toEqual([flow.id,flow.steps[0]!.id]);
++   await tab.locator('[data-inv="'+rule.id+'"]').click();
++   expect([query('flow'),query('step'),query('view')]).toEqual([null,null,'aiq-studio-internals']);
++   // a reload of that address opens the drawing without the walkthrough
++   await tab.reload();
++   expect(await tab.locator('#arch-flows .arch-step.is-active').count()).toBe(0);
++   expect(tab.errors).toEqual([]);
++  }finally{await browser.close();}
++ },60_000);
++ it('keeps the keyboard focus on the button that was pressed when the walkthrough controls are rebuilt',async()=>{
++  const html=standalone(aiqInt()),flow=getVisual(aiqInt()).flows![0]!;
++  const browser=await chromium.launch({headless:true});
++  try{
++   const tab=await openAt(browser,html,'?view=aiq-studio-internals',1440,900);
++   const focused=()=>tab.evaluate(()=>{const el=document.activeElement!;return el.getAttribute('data-flow-pick')!==null?'flow:'+el.getAttribute('data-flow-pick'):el.getAttribute('data-step-pick')!==null?'step:'+el.getAttribute('data-step-pick'):el.tagName;});
++   const press=async(selector:string)=>{await tab.locator(selector).focus();await tab.keyboard.press('Enter');};
++   await press('[data-flow-pick="'+flow.id+'"]');
++   expect(await focused()).toBe('flow:'+flow.id);
++   for(const step of [flow.steps[1]!,flow.steps[1]!,flow.steps[2]!]){
++    await press('[data-step-pick="'+step.id+'"]');
++    expect(await focused()).toBe('step:'+step.id);
++   }
++   await press('[data-flow-pick=""]');
++   expect(await focused()).toBe('flow:');
++   expect(tab.errors).toEqual([]);
++  }finally{await browser.close();}
++ },60_000);
++ it('draws no empty walkthrough box above a drawing that has no flows',async()=>{
++  const browser=await chromium.launch({headless:true});
++  try{
++   for(const [width,height] of [[1440,900],[390,800]] as const){
++    const plain=await openAt(browser,standalone(portal()),'',width,height),walk=await openAt(browser,standalone(aiqInt()),'?view=aiq-studio-internals',width,height);
++    expect(await plain.locator('#arch-flows').evaluate(el=>[el.hasAttribute('hidden'),getComputedStyle(el).display,el.getBoundingClientRect().height])).toEqual([true,'none',0]);
++    expect(await walk.locator('#arch-flows').evaluate(el=>[el.hasAttribute('hidden'),getComputedStyle(el).display!=='none'])).toEqual([false,true]);
++    expect(plain.errors).toEqual([]);
++   }
++  }finally{await browser.close();}
++ },60_000);
++ it('does not say a box uses another when the line between them names no direction',async()=>{
++  const doc=createVisualDocument(lines,'test:lines','1.6.0');
++  const browser=await chromium.launch({headless:true});
++  try{
++   for(const mode of ['standalone','inline'] as const){
++    const page=renderArchitectureHtml(doc,{mode});expect(page.ok).toBe(true);if(!page.ok)throw new Error();
++    const tab=await open(browser,page.html,1440,900);
++    const read=async(id:string)=>{
++     await tab.locator('.arch-view.is-active .uxb-node[data-id="'+id+'"]').dispatchEvent('click');
++     return (await tab.locator(mode==='standalone'?'#arch-inspector':'#arch-detail-text').innerText()).replace(/\s+/g,' ');
++    };
++    const cart=await read('cart');
++    expect([mode,cart.includes('Used by: Web shop'),cart.includes('Uses:'),cart.includes('Connected: Cart – Order store')].join(' ')).toBe([mode,true,false,true].join(' '));
++    await tab.keyboard.press('Escape');
++    const store=await read('store');
++    expect([mode,store.includes('Uses:'),store.includes('Used by:'),store.includes('Cart – Order store'),store.includes('Order store ↔ Audit log')].join(' ')).toBe([mode,false,false,true,true].join(' '));
++    await tab.keyboard.press('Escape');
++    const web=await read('web');
++    expect([mode,web.includes('Uses: Cart'),web.includes('Connected:')].join(' ')).toBe([mode,true,false].join(' '));
++    expect(tab.errors).toEqual([]);
++    await tab.context().close();
++   }
++  }finally{await browser.close();}
++ },60_000);
++});

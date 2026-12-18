@@ -1,0 +1,64 @@
+From 7b9f81d385f46ab5b0c839dc94638fb4c7990a70 Mon Sep 17 00:00:00 2001
+From: Chris Teceno <96085297+ChrisTeceno@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 11:04:52 -0600
+Subject: [PATCH 3/7] Put the keyboard focus back on the walkthrough button
+ that was pressed
+
+renderFlows replaces the buttons, so focus dropped to the page after a flow or
+step pick. The rebuilt button with the same attribute and value takes it.
+---
+ src/presentation/architecture-html.ts          |  3 +++
+ .../architecture-page-fixes.test.ts            | 18 ++++++++++++++++++
+ 2 files changed, 21 insertions(+)
+
+diff --git a/src/presentation/architecture-html.ts b/src/presentation/architecture-html.ts
+index a04f77c..2818312 100644
+--- a/src/presentation/architecture-html.ts
++++ b/src/presentation/architecture-html.ts
+@@ -1099,6 +1099,8 @@ const RUNTIME_SCRIPT=`(function(){
+     const view=currentView();
+     if(!view.flows.length){flowsContainer.hidden=true;flowsContainer.innerHTML='';return;}
+     flowsContainer.hidden=false;
++    // the buttons are rebuilt below, so the one the reader is on is found again by its attribute and value
++    const on=document.activeElement,held=on&&flowsContainer.contains(on)?['data-flow-pick','data-step-pick'].map(name=>[name,on.getAttribute(name)]).find(pair=>pair[1]!==null):null;
+     const fl=view.flows.find(f=>f.id===activeFlowId)||null;
+     let html='<div class="arch-flow-tabs"><span style="font-size:12px;font-weight:600;align-self:center;margin-right:4px">Flows:</span>';
+     html+='<button type="button" class="arch-flow-btn'+(!fl?' is-active':'')+'" data-flow-pick="">All components</button>';
+@@ -1119,6 +1121,7 @@ const RUNTIME_SCRIPT=`(function(){
+       if(fl.invariant)html+='<div class="arch-flow-inv"><strong>Key invariant:</strong> '+esc(fl.invariant)+'</div>';
+     }
+     flowsContainer.innerHTML=html;
++    if(held)[...flowsContainer.querySelectorAll('['+held[0]+']')].find(btn=>btn.getAttribute(held[0])===held[1])?.focus({preventScroll:true});
+     flowsContainer.querySelectorAll('[data-flow-pick]').forEach(btn=>{
+       btn.addEventListener('click',()=>{
+         const id=btn.getAttribute('data-flow-pick')||null;
+diff --git a/tests/presentation/architecture-page-fixes.test.ts b/tests/presentation/architecture-page-fixes.test.ts
+index 78820f5..e685974 100644
+--- a/tests/presentation/architecture-page-fixes.test.ts
++++ b/tests/presentation/architecture-page-fixes.test.ts
+@@ -80,4 +80,22 @@ describe('architecture page: owner review of #40',()=>{
+    expect(tab.errors).toEqual([]);
+   }finally{await browser.close();}
+  },60_000);
++ it('keeps the keyboard focus on the button that was pressed when the walkthrough controls are rebuilt',async()=>{
++  const html=standalone(aiqInt()),flow=getVisual(aiqInt()).flows![0]!;
++  const browser=await chromium.launch({headless:true});
++  try{
++   const tab=await openAt(browser,html,'?view=aiq-studio-internals',1440,900);
++   const focused=()=>tab.evaluate(()=>{const el=document.activeElement!;return el.getAttribute('data-flow-pick')!==null?'flow:'+el.getAttribute('data-flow-pick'):el.getAttribute('data-step-pick')!==null?'step:'+el.getAttribute('data-step-pick'):el.tagName;});
++   const press=async(selector:string)=>{await tab.locator(selector).focus();await tab.keyboard.press('Enter');};
++   await press('[data-flow-pick="'+flow.id+'"]');
++   expect(await focused()).toBe('flow:'+flow.id);
++   for(const step of [flow.steps[1]!,flow.steps[1]!,flow.steps[2]!]){
++    await press('[data-step-pick="'+step.id+'"]');
++    expect(await focused()).toBe('step:'+step.id);
++   }
++   await press('[data-flow-pick=""]');
++   expect(await focused()).toBe('flow:');
++   expect(tab.errors).toEqual([]);
++  }finally{await browser.close();}
++ },60_000);
+ });
+-- 
+2.55.0
+

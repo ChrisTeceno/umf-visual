@@ -1,0 +1,55 @@
+From 014a471c1ec7157724e2313d5a8653eb64bf331d Mon Sep 17 00:00:00 2001
+From: Chris Teceno <96085297+ChrisTeceno@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 11:05:24 -0600
+Subject: [PATCH 4/7] Hide the walkthrough box when the drawing has no flows
+
+.arch-flows set display:flex, which beat the hidden attribute, so a blank box
+showed above every drawing without a walkthrough.
+---
+ src/presentation/architecture-html.ts              |  1 +
+ tests/presentation/architecture-page-fixes.test.ts | 12 ++++++++++++
+ 2 files changed, 13 insertions(+)
+
+diff --git a/src/presentation/architecture-html.ts b/src/presentation/architecture-html.ts
+index 2818312..401ddd4 100644
+--- a/src/presentation/architecture-html.ts
++++ b/src/presentation/architecture-html.ts
+@@ -418,6 +418,7 @@ body.arch-standalone #arch-clear{order:-1}
+ .arch-detail-text{color:var(--arch-muted);line-height:1.4}
+ .arch-detail-text strong{color:var(--arch-fg)}
+ .arch-flows{background:var(--arch-card);border:1px solid var(--arch-border);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px}
++.arch-flows[hidden]{display:none}
+ .arch-flow-tabs{display:flex;flex-wrap:wrap;gap:6px}
+ .arch-flow-btn{appearance:none;text-align:left;background:var(--arch-surface);border:1px solid var(--arch-border);color:var(--arch-fg);border-radius:8px;padding:6px 10px;font-size:12px;font-weight:500;cursor:pointer}
+ .arch-flow-btn.is-active{border-color:var(--arch-primary);background:var(--arch-card);color:var(--arch-primary)}
+diff --git a/tests/presentation/architecture-page-fixes.test.ts b/tests/presentation/architecture-page-fixes.test.ts
+index e685974..f522da3 100644
+--- a/tests/presentation/architecture-page-fixes.test.ts
++++ b/tests/presentation/architecture-page-fixes.test.ts
+@@ -8,6 +8,7 @@ import {getVisual} from '../../src/extensions/visual';
+ import {renderArchitectureHtml} from '../../src/presentation';
+ 
+ const aiqInt=()=>JSON.parse(readFileSync('fixtures/visual/architecture/aiq-studio-internals.json','utf8')) as Document;
++const portal=()=>JSON.parse(readFileSync('fixtures/visual/architecture/portal-platform.json','utf8')) as Document;
+ const aiqEco=()=>JSON.parse(readFileSync('fixtures/visual/architecture/aiq-studio-ecosystem.json','utf8')) as Document;
+ const standalone=(doc:Document)=>{const page=renderArchitectureHtml(doc,{mode:'standalone'});expect(page.ok).toBe(true);if(!page.ok)throw new Error(JSON.stringify(page.diagnostics));return page.html;};
+ /** A page in a fresh window; `tab.errors` lists what the page threw or logged as an error. */
+@@ -98,4 +99,15 @@ describe('architecture page: owner review of #40',()=>{
+    expect(tab.errors).toEqual([]);
+   }finally{await browser.close();}
+  },60_000);
++ it('draws no empty walkthrough box above a drawing that has no flows',async()=>{
++  const browser=await chromium.launch({headless:true});
++  try{
++   for(const [width,height] of [[1440,900],[390,800]] as const){
++    const plain=await openAt(browser,standalone(portal()),'',width,height),walk=await openAt(browser,standalone(aiqInt()),'?view=aiq-studio-internals',width,height);
++    expect(await plain.locator('#arch-flows').evaluate(el=>[el.hasAttribute('hidden'),getComputedStyle(el).display,el.getBoundingClientRect().height])).toEqual([true,'none',0]);
++    expect(await walk.locator('#arch-flows').evaluate(el=>[el.hasAttribute('hidden'),getComputedStyle(el).display!=='none'])).toEqual([false,true]);
++    expect(plain.errors).toEqual([]);
++   }
++  }finally{await browser.close();}
++ },60_000);
+ });
+-- 
+2.55.0
+

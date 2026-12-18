@@ -1,0 +1,2138 @@
+[
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "chromium",
+  "size": "1440x900",
+  "order": "select-then-zoom",
+  "rule": "inv-user-entry",
+  "ok": true,
+  "detail": "select:5 in:3 in:3 in:3 in:3 in:3 out:3 out:5 fit:5",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "chromium",
+  "size": "1440x900",
+  "order": "select-then-zoom",
+  "rule": "inv-publish-to-batten",
+  "ok": true,
+  "detail": "select:3 in:2 in:2 in:2 in:2 in:2 out:2 out:3 fit:3",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "chromium",
+  "size": "1440x900",
+  "order": "select-then-zoom",
+  "rule": "inv-umf-single-source",
+  "ok": true,
+  "detail": "select:4 in:3 in:2 in:2 in:2 in:2 out:3 out:7 fit:7",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "chromium",
+  "size": "1440x900",
+  "order": "select-then-zoom",
+  "rule": "inv-weft-compiler",
+  "ok": true,
+  "detail": "select:1 in:3 in:2 in:2 in:2 in:2 out:4 out:5 fit:5",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "chromium",
+  "size": "1440x900",
+  "order": "zoom-then-select",
+  "rule": "inv-user-entry",
+  "ok": true,
+  "detail": "select:2 in:2 in:2 in:2 in:2 in:2 out:4 out:5 fit:5",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "chromium",
+  "size": "1440x900",
+  "order": "zoom-then-select",
+  "rule": "inv-publish-to-batten",
+  "ok": true,
+  "detail": "select:1 in:2 in:2 in:2 in:2 in:2 out:3 out:3 fit:3",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "chromium",
+  "size": "1440x900",
+  "order": "zoom-then-select",
+  "rule": "inv-umf-single-source",
+  "ok": true,
+  "detail": "select:2 in:2 in:2 in:2 in:2 in:2 out:3 out:7 fit:7",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "chromium",
+  "size": "1440x900",
+  "order": "zoom-then-select",
+  "rule": "inv-weft-compiler",
+  "ok": true,
+  "detail": "select:1 in:1 in:1 in:1 in:1 in:1 out:1 out:4 fit:5",
+  "errors": []
+ },
+ {
+  "item": "A2",
+  "state": "before",
+  "engine": "chromium",
+  "size": "1440x900",
+  "ok": false,
+  "detail": "with the step: {\"flow\":\"flow-agent-edit\",\"step\":\"step-edit-1\"}; after the rule: {\"flow\":\"flow-agent-edit\",\"step\":\"step-edit-1\"}",
+  "errors": []
+ },
+ {
+  "item": "A3",
+  "state": "before",
+  "engine": "chromium",
+  "size": "1440x900",
+  "ok": false,
+  "detail": "after the flow: BODY; after the step: BODY",
+  "errors": []
+ },
+ {
+  "item": "A4",
+  "state": "before",
+  "engine": "chromium",
+  "size": "1440x900",
+  "ok": false,
+  "detail": "{\"hidden\":true,\"display\":\"flex\",\"height\":26}",
+  "errors": []
+ },
+ {
+  "item": "A6",
+  "state": "before",
+  "engine": "chromium",
+  "size": "1440x900 standalone",
+  "ok": false,
+  "detail": "Uses: Order store | Used by: Web shop — adds item",
+  "errors": []
+ },
+ {
+  "item": "A6",
+  "state": "before",
+  "engine": "chromium",
+  "size": "1440x900 inline",
+  "ok": false,
+  "detail": "Uses: Order store · | Used by: Web shop ?Open question Five",
+  "errors": []
+ },
+ {
+  "item": "B1",
+  "state": "before",
+  "engine": "chromium",
+  "size": "1440x900",
+  "ok": false,
+  "detail": "risk@525,326 question@526,326",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "before",
+  "engine": "chromium",
+  "size": "1440x900 standalone 1 items",
+  "ok": false,
+  "detail": "{\"tag\":\"BODY\",\"pick\":null,\"inside\":false,\"shown\":true,\"top\":0,\"height\":900}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "before",
+  "engine": "chromium",
+  "size": "1440x900 standalone 30 items",
+  "ok": false,
+  "detail": "{\"tag\":\"BUTTON\",\"pick\":\"f29\",\"inside\":true,\"shown\":false,\"top\":1501,\"height\":900}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "before",
+  "engine": "chromium",
+  "size": "1440x900 inline 1 items",
+  "ok": false,
+  "detail": "{\"tag\":\"BUTTON\",\"pick\":\"f0\",\"inside\":true,\"shown\":true,\"top\":355,\"height\":900}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "before",
+  "engine": "chromium",
+  "size": "1440x900 inline 30 items",
+  "ok": false,
+  "detail": "{\"tag\":\"BUTTON\",\"pick\":\"f29\",\"inside\":true,\"shown\":false,\"top\":1284,\"height\":900}",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "chromium",
+  "size": "1024x768",
+  "order": "select-then-zoom",
+  "rule": "inv-user-entry",
+  "ok": true,
+  "detail": "select:1 in:1 in:1 in:1 in:1 in:1 out:1 out:1 fit:1",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "chromium",
+  "size": "1024x768",
+  "order": "select-then-zoom",
+  "rule": "inv-publish-to-batten",
+  "ok": true,
+  "detail": "select:1 in:1 in:1 in:1 in:1 in:1 out:1 out:1 fit:1",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "chromium",
+  "size": "1024x768",
+  "order": "select-then-zoom",
+  "rule": "inv-umf-single-source",
+  "ok": false,
+  "detail": "select:0 in:0 in:0 in:0 in:0 in:0 out:0 out:0 fit:0",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "chromium",
+  "size": "1024x768",
+  "order": "select-then-zoom",
+  "rule": "inv-weft-compiler",
+  "ok": false,
+  "detail": "select:0 in:0 in:0 in:0 in:0 in:0 out:0 out:0 fit:0",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "chromium",
+  "size": "1024x768",
+  "order": "zoom-then-select",
+  "rule": "inv-user-entry",
+  "ok": false,
+  "detail": "select:0 in:1 in:1 in:1 in:1 in:1 out:1 out:1 fit:1",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "chromium",
+  "size": "1024x768",
+  "order": "zoom-then-select",
+  "rule": "inv-publish-to-batten",
+  "ok": false,
+  "detail": "select:0 in:1 in:1 in:1 in:1 in:1 out:1 out:1 fit:1",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "chromium",
+  "size": "1024x768",
+  "order": "zoom-then-select",
+  "rule": "inv-umf-single-source",
+  "ok": false,
+  "detail": "select:0 in:0 in:0 in:0 in:0 in:0 out:0 out:4 fit:4",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "chromium",
+  "size": "1024x768",
+  "order": "zoom-then-select",
+  "rule": "inv-weft-compiler",
+  "ok": false,
+  "detail": "select:0 in:0 in:0 in:0 in:0 in:0 out:0 out:1 fit:1",
+  "errors": []
+ },
+ {
+  "item": "A2",
+  "state": "before",
+  "engine": "chromium",
+  "size": "1024x768",
+  "ok": false,
+  "detail": "with the step: {\"flow\":\"flow-agent-edit\",\"step\":\"step-edit-1\"}; after the rule: {\"flow\":\"flow-agent-edit\",\"step\":\"step-edit-1\"}",
+  "errors": []
+ },
+ {
+  "item": "A3",
+  "state": "before",
+  "engine": "chromium",
+  "size": "1024x768",
+  "ok": false,
+  "detail": "after the flow: BODY; after the step: BODY",
+  "errors": []
+ },
+ {
+  "item": "A4",
+  "state": "before",
+  "engine": "chromium",
+  "size": "1024x768",
+  "ok": false,
+  "detail": "{\"hidden\":true,\"display\":\"flex\",\"height\":26}",
+  "errors": []
+ },
+ {
+  "item": "A6",
+  "state": "before",
+  "engine": "chromium",
+  "size": "1024x768 standalone",
+  "ok": false,
+  "detail": "Uses: Order store | Used by: Web shop — adds item",
+  "errors": []
+ },
+ {
+  "item": "A6",
+  "state": "before",
+  "engine": "chromium",
+  "size": "1024x768 inline",
+  "ok": false,
+  "detail": "Uses: Order store · | Used by: Web shop ?Open question Five",
+  "errors": []
+ },
+ {
+  "item": "B1",
+  "state": "before",
+  "engine": "chromium",
+  "size": "1024x768",
+  "ok": false,
+  "detail": "risk@505,322 question@506,323",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "before",
+  "engine": "chromium",
+  "size": "900x700 standalone 1 items",
+  "ok": false,
+  "detail": "{\"tag\":\"BODY\",\"pick\":null,\"inside\":false,\"shown\":true,\"top\":0,\"height\":700}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "before",
+  "engine": "chromium",
+  "size": "900x700 standalone 30 items",
+  "ok": false,
+  "detail": "{\"tag\":\"BUTTON\",\"pick\":\"f29\",\"inside\":true,\"shown\":false,\"top\":1651,\"height\":700}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "before",
+  "engine": "chromium",
+  "size": "900x700 inline 1 items",
+  "ok": false,
+  "detail": "{\"tag\":\"BUTTON\",\"pick\":\"f0\",\"inside\":true,\"shown\":true,\"top\":280,\"height\":700}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "before",
+  "engine": "chromium",
+  "size": "900x700 inline 30 items",
+  "ok": false,
+  "detail": "{\"tag\":\"BUTTON\",\"pick\":\"f29\",\"inside\":true,\"shown\":false,\"top\":1242,\"height\":700}",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "chromium",
+  "size": "390x800",
+  "order": "select-then-zoom",
+  "rule": "inv-user-entry",
+  "ok": false,
+  "detail": "select:0 in:0 in:0 in:0 in:0 in:0 out:0 out:0 fit:5",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "chromium",
+  "size": "390x800",
+  "order": "select-then-zoom",
+  "rule": "inv-publish-to-batten",
+  "ok": false,
+  "detail": "select:0 in:0 in:0 in:0 in:0 in:0 out:0 out:0 fit:3",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "chromium",
+  "size": "390x800",
+  "order": "select-then-zoom",
+  "rule": "inv-umf-single-source",
+  "ok": false,
+  "detail": "select:0 in:0 in:0 in:0 in:0 in:0 out:0 out:0 fit:4",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "chromium",
+  "size": "390x800",
+  "order": "select-then-zoom",
+  "rule": "inv-weft-compiler",
+  "ok": false,
+  "detail": "select:0 in:0 in:0 in:0 in:0 in:0 out:0 out:0 fit:1",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "chromium",
+  "size": "390x800",
+  "order": "zoom-then-select",
+  "rule": "inv-user-entry",
+  "ok": false,
+  "detail": "select:0 in:0 in:0 in:0 in:0 in:0 out:0 out:0 fit:0",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "chromium",
+  "size": "390x800",
+  "order": "zoom-then-select",
+  "rule": "inv-publish-to-batten",
+  "ok": false,
+  "detail": "select:0 in:0 in:0 in:0 in:0 in:0 out:0 out:0 fit:0",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "chromium",
+  "size": "390x800",
+  "order": "zoom-then-select",
+  "rule": "inv-umf-single-source",
+  "ok": false,
+  "detail": "select:0 in:0 in:0 in:0 in:0 in:0 out:0 out:0 fit:0",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "chromium",
+  "size": "390x800",
+  "order": "zoom-then-select",
+  "rule": "inv-weft-compiler",
+  "ok": false,
+  "detail": "select:0 in:0 in:0 in:0 in:0 in:0 out:0 out:0 fit:0",
+  "errors": []
+ },
+ {
+  "item": "A2",
+  "state": "before",
+  "engine": "chromium",
+  "size": "390x800",
+  "ok": false,
+  "detail": "with the step: {\"flow\":\"flow-agent-edit\",\"step\":\"step-edit-1\"}; after the rule: {\"flow\":\"flow-agent-edit\",\"step\":\"step-edit-1\"}",
+  "errors": []
+ },
+ {
+  "item": "A3",
+  "state": "before",
+  "engine": "chromium",
+  "size": "390x800",
+  "ok": false,
+  "detail": "after the flow: BODY; after the step: BODY",
+  "errors": []
+ },
+ {
+  "item": "A4",
+  "state": "before",
+  "engine": "chromium",
+  "size": "390x800",
+  "ok": false,
+  "detail": "{\"hidden\":true,\"display\":\"flex\",\"height\":26}",
+  "errors": []
+ },
+ {
+  "item": "A6",
+  "state": "before",
+  "engine": "chromium",
+  "size": "390x800 standalone",
+  "ok": false,
+  "detail": "Uses: Order store | Used by: Web shop — adds item",
+  "errors": []
+ },
+ {
+  "item": "A6",
+  "state": "before",
+  "engine": "chromium",
+  "size": "390x800 inline",
+  "ok": false,
+  "detail": "Uses: Order store · | Used by: Web shop ?Open question Five",
+  "errors": []
+ },
+ {
+  "item": "B1",
+  "state": "before",
+  "engine": "chromium",
+  "size": "390x800",
+  "ok": false,
+  "detail": "risk@193,356 question@193,356",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "before",
+  "engine": "chromium",
+  "size": "390x800 standalone 1 items",
+  "ok": false,
+  "detail": "{\"tag\":\"BODY\",\"pick\":null,\"inside\":false,\"shown\":true,\"top\":0,\"height\":800}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "before",
+  "engine": "chromium",
+  "size": "390x800 standalone 30 items",
+  "ok": false,
+  "detail": "{\"tag\":\"BUTTON\",\"pick\":\"f29\",\"inside\":true,\"shown\":false,\"top\":1726,\"height\":800}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "before",
+  "engine": "chromium",
+  "size": "390x800 inline 1 items",
+  "ok": false,
+  "detail": "{\"tag\":\"BUTTON\",\"pick\":\"f0\",\"inside\":true,\"shown\":true,\"top\":273,\"height\":800}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "before",
+  "engine": "chromium",
+  "size": "390x800 inline 30 items",
+  "ok": false,
+  "detail": "{\"tag\":\"BUTTON\",\"pick\":\"f29\",\"inside\":true,\"shown\":false,\"top\":1220,\"height\":800}",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "chromium",
+  "size": "1440x900",
+  "order": "select-then-zoom",
+  "rule": "inv-user-entry",
+  "ok": true,
+  "detail": "select:5 in:3 in:3 in:3 in:3 in:3 out:3 out:5 fit:5",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "chromium",
+  "size": "1440x900",
+  "order": "select-then-zoom",
+  "rule": "inv-publish-to-batten",
+  "ok": true,
+  "detail": "select:4 in:2 in:2 in:2 in:2 in:2 out:2 out:4 fit:4",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "chromium",
+  "size": "1440x900",
+  "order": "select-then-zoom",
+  "rule": "inv-umf-single-source",
+  "ok": true,
+  "detail": "select:9 in:4 in:3 in:3 in:3 in:3 out:4 out:9 fit:9",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "chromium",
+  "size": "1440x900",
+  "order": "select-then-zoom",
+  "rule": "inv-weft-compiler",
+  "ok": true,
+  "detail": "select:5 in:4 in:2 in:2 in:2 in:2 out:4 out:5 fit:5",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "chromium",
+  "size": "1440x900",
+  "order": "zoom-then-select",
+  "rule": "inv-user-entry",
+  "ok": true,
+  "detail": "select:3 in:3 in:3 in:3 in:3 in:3 out:3 out:5 fit:5",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "chromium",
+  "size": "1440x900",
+  "order": "zoom-then-select",
+  "rule": "inv-publish-to-batten",
+  "ok": true,
+  "detail": "select:2 in:2 in:2 in:2 in:2 in:2 out:2 out:3 fit:3",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "chromium",
+  "size": "1440x900",
+  "order": "zoom-then-select",
+  "rule": "inv-umf-single-source",
+  "ok": true,
+  "detail": "select:3 in:3 in:3 in:3 in:3 in:3 out:4 out:9 fit:9",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "chromium",
+  "size": "1440x900",
+  "order": "zoom-then-select",
+  "rule": "inv-weft-compiler",
+  "ok": true,
+  "detail": "select:2 in:2 in:2 in:2 in:2 in:2 out:4 out:5 fit:5",
+  "errors": []
+ },
+ {
+  "item": "A2",
+  "state": "after",
+  "engine": "chromium",
+  "size": "1440x900",
+  "ok": true,
+  "detail": "with the step: {\"flow\":\"flow-agent-edit\",\"step\":\"step-edit-1\"}; after the rule: {}",
+  "errors": []
+ },
+ {
+  "item": "A3",
+  "state": "after",
+  "engine": "chromium",
+  "size": "1440x900",
+  "ok": true,
+  "detail": "after the flow: flow-agent-edit; after the step: step-edit-1",
+  "errors": []
+ },
+ {
+  "item": "A4",
+  "state": "after",
+  "engine": "chromium",
+  "size": "1440x900",
+  "ok": true,
+  "detail": "{\"hidden\":true,\"display\":\"none\",\"height\":0}",
+  "errors": []
+ },
+ {
+  "item": "A6",
+  "state": "after",
+  "engine": "chromium",
+  "size": "1440x900 standalone",
+  "ok": true,
+  "detail": "Used by: Web shop — adds item | Connected: Cart – Order store",
+  "errors": []
+ },
+ {
+  "item": "A6",
+  "state": "after",
+  "engine": "chromium",
+  "size": "1440x900 inline",
+  "ok": true,
+  "detail": "Used by: Web shop · | Connected: Cart – Order store ?Open question Five",
+  "errors": []
+ },
+ {
+  "item": "B1",
+  "state": "after",
+  "engine": "chromium",
+  "size": "1440x900",
+  "ok": true,
+  "detail": "risk@525,286 question@526,271",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "after",
+  "engine": "chromium",
+  "size": "1440x900 standalone 1 items",
+  "ok": true,
+  "detail": "{\"tag\":\"BUTTON\",\"pick\":null,\"inside\":true,\"shown\":true,\"top\":160,\"height\":900}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "after",
+  "engine": "chromium",
+  "size": "1440x900 standalone 30 items",
+  "ok": true,
+  "detail": "{\"tag\":\"BUTTON\",\"pick\":null,\"inside\":true,\"shown\":true,\"top\":160,\"height\":900}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "after",
+  "engine": "chromium",
+  "size": "1440x900 inline 1 items",
+  "ok": true,
+  "detail": "{\"tag\":\"DIV\",\"pick\":null,\"inside\":true,\"shown\":true,\"top\":311,\"height\":900}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "after",
+  "engine": "chromium",
+  "size": "1440x900 inline 30 items",
+  "ok": true,
+  "detail": "{\"tag\":\"DIV\",\"pick\":null,\"inside\":true,\"shown\":true,\"top\":0,\"height\":900}",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "chromium",
+  "size": "1024x768",
+  "order": "select-then-zoom",
+  "rule": "inv-user-entry",
+  "ok": true,
+  "detail": "select:5 in:1 in:1 in:1 in:1 in:1 out:3 out:5 fit:5",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "chromium",
+  "size": "1024x768",
+  "order": "select-then-zoom",
+  "rule": "inv-publish-to-batten",
+  "ok": true,
+  "detail": "select:3 in:2 in:1 in:1 in:1 in:1 out:2 out:3 fit:3",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "chromium",
+  "size": "1024x768",
+  "order": "select-then-zoom",
+  "rule": "inv-umf-single-source",
+  "ok": true,
+  "detail": "select:5 in:2 in:2 in:2 in:2 in:2 out:2 out:5 fit:5",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "chromium",
+  "size": "1024x768",
+  "order": "select-then-zoom",
+  "rule": "inv-weft-compiler",
+  "ok": true,
+  "detail": "select:4 in:3 in:1 in:1 in:1 in:1 out:3 out:4 fit:4",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "chromium",
+  "size": "1024x768",
+  "order": "zoom-then-select",
+  "rule": "inv-user-entry",
+  "ok": true,
+  "detail": "select:1 in:1 in:1 in:1 in:1 in:1 out:1 out:1 fit:1",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "chromium",
+  "size": "1024x768",
+  "order": "zoom-then-select",
+  "rule": "inv-publish-to-batten",
+  "ok": true,
+  "detail": "select:1 in:1 in:1 in:1 in:1 in:1 out:1 out:1 fit:1",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "chromium",
+  "size": "1024x768",
+  "order": "zoom-then-select",
+  "rule": "inv-umf-single-source",
+  "ok": true,
+  "detail": "select:2 in:2 in:2 in:2 in:2 in:2 out:2 out:5 fit:5",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "chromium",
+  "size": "1024x768",
+  "order": "zoom-then-select",
+  "rule": "inv-weft-compiler",
+  "ok": true,
+  "detail": "select:1 in:1 in:1 in:1 in:1 in:1 out:3 out:4 fit:4",
+  "errors": []
+ },
+ {
+  "item": "A2",
+  "state": "after",
+  "engine": "chromium",
+  "size": "1024x768",
+  "ok": true,
+  "detail": "with the step: {\"flow\":\"flow-agent-edit\",\"step\":\"step-edit-1\"}; after the rule: {}",
+  "errors": []
+ },
+ {
+  "item": "A3",
+  "state": "after",
+  "engine": "chromium",
+  "size": "1024x768",
+  "ok": true,
+  "detail": "after the flow: flow-agent-edit; after the step: step-edit-1",
+  "errors": []
+ },
+ {
+  "item": "A4",
+  "state": "after",
+  "engine": "chromium",
+  "size": "1024x768",
+  "ok": true,
+  "detail": "{\"hidden\":true,\"display\":\"none\",\"height\":0}",
+  "errors": []
+ },
+ {
+  "item": "A6",
+  "state": "after",
+  "engine": "chromium",
+  "size": "1024x768 standalone",
+  "ok": true,
+  "detail": "Used by: Web shop — adds item | Connected: Cart – Order store",
+  "errors": []
+ },
+ {
+  "item": "A6",
+  "state": "after",
+  "engine": "chromium",
+  "size": "1024x768 inline",
+  "ok": true,
+  "detail": "Used by: Web shop · | Connected: Cart – Order store ?Open question Five",
+  "errors": []
+ },
+ {
+  "item": "B1",
+  "state": "after",
+  "engine": "chromium",
+  "size": "1024x768",
+  "ok": true,
+  "detail": "risk@505,282 question@506,269",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "after",
+  "engine": "chromium",
+  "size": "900x700 standalone 1 items",
+  "ok": true,
+  "detail": "{\"tag\":\"BUTTON\",\"pick\":null,\"inside\":true,\"shown\":true,\"top\":411,\"height\":700}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "after",
+  "engine": "chromium",
+  "size": "900x700 standalone 30 items",
+  "ok": true,
+  "detail": "{\"tag\":\"BUTTON\",\"pick\":null,\"inside\":true,\"shown\":true,\"top\":411,\"height\":700}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "after",
+  "engine": "chromium",
+  "size": "900x700 inline 1 items",
+  "ok": true,
+  "detail": "{\"tag\":\"DIV\",\"pick\":null,\"inside\":true,\"shown\":true,\"top\":236,\"height\":700}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "after",
+  "engine": "chromium",
+  "size": "900x700 inline 30 items",
+  "ok": true,
+  "detail": "{\"tag\":\"DIV\",\"pick\":null,\"inside\":true,\"shown\":true,\"top\":0,\"height\":700}",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "chromium",
+  "size": "390x800",
+  "order": "select-then-zoom",
+  "rule": "inv-user-entry",
+  "ok": true,
+  "detail": "select:5 in:3 in:1 in:1 in:1 in:1 out:1 out:1 fit:5",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "chromium",
+  "size": "390x800",
+  "order": "select-then-zoom",
+  "rule": "inv-publish-to-batten",
+  "ok": true,
+  "detail": "select:4 in:2 in:2 in:1 in:1 in:1 out:1 out:1 fit:4",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "chromium",
+  "size": "390x800",
+  "order": "select-then-zoom",
+  "rule": "inv-umf-single-source",
+  "ok": true,
+  "detail": "select:9 in:4 in:3 in:2 in:2 in:1 out:2 out:2 fit:9",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "chromium",
+  "size": "390x800",
+  "order": "select-then-zoom",
+  "rule": "inv-weft-compiler",
+  "ok": true,
+  "detail": "select:5 in:4 in:2 in:2 in:1 in:1 out:1 out:2 fit:5",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "chromium",
+  "size": "390x800",
+  "order": "zoom-then-select",
+  "rule": "inv-user-entry",
+  "ok": true,
+  "detail": "select:1 in:1 in:1 in:1 in:1 in:1 out:2 out:3 fit:5",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "chromium",
+  "size": "390x800",
+  "order": "zoom-then-select",
+  "rule": "inv-publish-to-batten",
+  "ok": true,
+  "detail": "select:1 in:1 in:1 in:1 in:1 in:1 out:1 out:2 fit:4",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "chromium",
+  "size": "390x800",
+  "order": "zoom-then-select",
+  "rule": "inv-umf-single-source",
+  "ok": true,
+  "detail": "select:2 in:2 in:2 in:2 in:2 in:2 out:2 out:3 fit:9",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "chromium",
+  "size": "390x800",
+  "order": "zoom-then-select",
+  "rule": "inv-weft-compiler",
+  "ok": true,
+  "detail": "select:1 in:1 in:1 in:1 in:1 in:1 out:1 out:2 fit:5",
+  "errors": []
+ },
+ {
+  "item": "A2",
+  "state": "after",
+  "engine": "chromium",
+  "size": "390x800",
+  "ok": true,
+  "detail": "with the step: {\"flow\":\"flow-agent-edit\",\"step\":\"step-edit-1\"}; after the rule: {}",
+  "errors": []
+ },
+ {
+  "item": "A3",
+  "state": "after",
+  "engine": "chromium",
+  "size": "390x800",
+  "ok": true,
+  "detail": "after the flow: flow-agent-edit; after the step: step-edit-1",
+  "errors": []
+ },
+ {
+  "item": "A4",
+  "state": "after",
+  "engine": "chromium",
+  "size": "390x800",
+  "ok": true,
+  "detail": "{\"hidden\":true,\"display\":\"none\",\"height\":0}",
+  "errors": []
+ },
+ {
+  "item": "A6",
+  "state": "after",
+  "engine": "chromium",
+  "size": "390x800 standalone",
+  "ok": true,
+  "detail": "Used by: Web shop — adds item | Connected: Cart – Order store",
+  "errors": []
+ },
+ {
+  "item": "A6",
+  "state": "after",
+  "engine": "chromium",
+  "size": "390x800 inline",
+  "ok": true,
+  "detail": "Used by: Web shop · | Connected: Cart – Order store ?Open question Five",
+  "errors": []
+ },
+ {
+  "item": "B1",
+  "state": "after",
+  "engine": "chromium",
+  "size": "390x800",
+  "ok": true,
+  "detail": "risk@193,316 question@193,311",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "after",
+  "engine": "chromium",
+  "size": "390x800 standalone 1 items",
+  "ok": true,
+  "detail": "{\"tag\":\"BUTTON\",\"pick\":null,\"inside\":true,\"shown\":true,\"top\":385,\"height\":800}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "after",
+  "engine": "chromium",
+  "size": "390x800 standalone 30 items",
+  "ok": true,
+  "detail": "{\"tag\":\"BUTTON\",\"pick\":null,\"inside\":true,\"shown\":true,\"top\":385,\"height\":800}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "after",
+  "engine": "chromium",
+  "size": "390x800 inline 1 items",
+  "ok": true,
+  "detail": "{\"tag\":\"DIV\",\"pick\":null,\"inside\":true,\"shown\":true,\"top\":229,\"height\":800}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "after",
+  "engine": "chromium",
+  "size": "390x800 inline 30 items",
+  "ok": true,
+  "detail": "{\"tag\":\"DIV\",\"pick\":null,\"inside\":true,\"shown\":true,\"top\":0,\"height\":800}",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "webkit",
+  "size": "1440x900",
+  "order": "select-then-zoom",
+  "rule": "inv-user-entry",
+  "ok": true,
+  "detail": "select:5 in:3 in:3 in:3 in:3 in:3 out:4 out:5 fit:5",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "webkit",
+  "size": "1440x900",
+  "order": "select-then-zoom",
+  "rule": "inv-publish-to-batten",
+  "ok": true,
+  "detail": "select:3 in:2 in:2 in:2 in:2 in:2 out:2 out:3 fit:3",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "webkit",
+  "size": "1440x900",
+  "order": "select-then-zoom",
+  "rule": "inv-umf-single-source",
+  "ok": true,
+  "detail": "select:4 in:3 in:2 in:2 in:2 in:2 out:3 out:7 fit:7",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "webkit",
+  "size": "1440x900",
+  "order": "select-then-zoom",
+  "rule": "inv-weft-compiler",
+  "ok": true,
+  "detail": "select:1 in:3 in:2 in:2 in:2 in:2 out:4 out:5 fit:5",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "webkit",
+  "size": "1440x900",
+  "order": "zoom-then-select",
+  "rule": "inv-user-entry",
+  "ok": true,
+  "detail": "select:2 in:2 in:2 in:2 in:2 in:2 out:4 out:5 fit:5",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "webkit",
+  "size": "1440x900",
+  "order": "zoom-then-select",
+  "rule": "inv-publish-to-batten",
+  "ok": true,
+  "detail": "select:1 in:2 in:2 in:2 in:2 in:2 out:3 out:3 fit:3",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "webkit",
+  "size": "1440x900",
+  "order": "zoom-then-select",
+  "rule": "inv-umf-single-source",
+  "ok": true,
+  "detail": "select:2 in:2 in:2 in:2 in:2 in:2 out:3 out:7 fit:7",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "webkit",
+  "size": "1440x900",
+  "order": "zoom-then-select",
+  "rule": "inv-weft-compiler",
+  "ok": true,
+  "detail": "select:1 in:1 in:1 in:1 in:1 in:1 out:1 out:4 fit:5",
+  "errors": []
+ },
+ {
+  "item": "A2",
+  "state": "before",
+  "engine": "webkit",
+  "size": "1440x900",
+  "ok": false,
+  "detail": "with the step: {\"flow\":\"flow-agent-edit\",\"step\":\"step-edit-1\"}; after the rule: {\"flow\":\"flow-agent-edit\",\"step\":\"step-edit-1\"}",
+  "errors": []
+ },
+ {
+  "item": "A3",
+  "state": "before",
+  "engine": "webkit",
+  "size": "1440x900",
+  "ok": false,
+  "detail": "after the flow: BODY; after the step: BODY",
+  "errors": []
+ },
+ {
+  "item": "A4",
+  "state": "before",
+  "engine": "webkit",
+  "size": "1440x900",
+  "ok": false,
+  "detail": "{\"hidden\":true,\"display\":\"flex\",\"height\":26}",
+  "errors": []
+ },
+ {
+  "item": "A6",
+  "state": "before",
+  "engine": "webkit",
+  "size": "1440x900 standalone",
+  "ok": false,
+  "detail": "Uses: Order store | Used by: Web shop — adds item",
+  "errors": []
+ },
+ {
+  "item": "A6",
+  "state": "before",
+  "engine": "webkit",
+  "size": "1440x900 inline",
+  "ok": false,
+  "detail": "Uses: Order store · | Used by: Web shop ?Open question Five",
+  "errors": []
+ },
+ {
+  "item": "B1",
+  "state": "before",
+  "engine": "webkit",
+  "size": "1440x900",
+  "ok": false,
+  "detail": "risk@533,327 question@534,327",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "before",
+  "engine": "webkit",
+  "size": "1440x900 standalone 1 items",
+  "ok": false,
+  "detail": "{\"tag\":\"BODY\",\"pick\":null,\"inside\":false,\"shown\":true,\"top\":0,\"height\":900}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "before",
+  "engine": "webkit",
+  "size": "1440x900 standalone 30 items",
+  "ok": false,
+  "detail": "{\"tag\":\"BUTTON\",\"pick\":\"f29\",\"inside\":true,\"shown\":false,\"top\":1508,\"height\":900}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "before",
+  "engine": "webkit",
+  "size": "1440x900 inline 1 items",
+  "ok": false,
+  "detail": "{\"tag\":\"BUTTON\",\"pick\":\"f0\",\"inside\":true,\"shown\":true,\"top\":355,\"height\":900}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "before",
+  "engine": "webkit",
+  "size": "1440x900 inline 30 items",
+  "ok": false,
+  "detail": "{\"tag\":\"BUTTON\",\"pick\":\"f29\",\"inside\":true,\"shown\":false,\"top\":1280,\"height\":900}",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "webkit",
+  "size": "1024x768",
+  "order": "select-then-zoom",
+  "rule": "inv-user-entry",
+  "ok": true,
+  "detail": "select:1 in:1 in:1 in:1 in:1 in:1 out:1 out:1 fit:1",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "webkit",
+  "size": "1024x768",
+  "order": "select-then-zoom",
+  "rule": "inv-publish-to-batten",
+  "ok": true,
+  "detail": "select:1 in:1 in:1 in:1 in:1 in:1 out:1 out:1 fit:1",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "webkit",
+  "size": "1024x768",
+  "order": "select-then-zoom",
+  "rule": "inv-umf-single-source",
+  "ok": false,
+  "detail": "select:0 in:0 in:0 in:0 in:0 in:0 out:0 out:0 fit:0",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "webkit",
+  "size": "1024x768",
+  "order": "select-then-zoom",
+  "rule": "inv-weft-compiler",
+  "ok": false,
+  "detail": "select:0 in:0 in:0 in:0 in:0 in:0 out:0 out:0 fit:0",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "webkit",
+  "size": "1024x768",
+  "order": "zoom-then-select",
+  "rule": "inv-user-entry",
+  "ok": false,
+  "detail": "select:0 in:1 in:1 in:1 in:1 in:1 out:1 out:1 fit:1",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "webkit",
+  "size": "1024x768",
+  "order": "zoom-then-select",
+  "rule": "inv-publish-to-batten",
+  "ok": false,
+  "detail": "select:0 in:1 in:1 in:1 in:1 in:1 out:1 out:1 fit:1",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "webkit",
+  "size": "1024x768",
+  "order": "zoom-then-select",
+  "rule": "inv-umf-single-source",
+  "ok": false,
+  "detail": "select:0 in:0 in:0 in:0 in:0 in:0 out:0 out:4 fit:4",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "webkit",
+  "size": "1024x768",
+  "order": "zoom-then-select",
+  "rule": "inv-weft-compiler",
+  "ok": false,
+  "detail": "select:0 in:0 in:0 in:0 in:0 in:0 out:0 out:1 fit:1",
+  "errors": []
+ },
+ {
+  "item": "A2",
+  "state": "before",
+  "engine": "webkit",
+  "size": "1024x768",
+  "ok": false,
+  "detail": "with the step: {\"flow\":\"flow-agent-edit\",\"step\":\"step-edit-1\"}; after the rule: {\"flow\":\"flow-agent-edit\",\"step\":\"step-edit-1\"}",
+  "errors": []
+ },
+ {
+  "item": "A3",
+  "state": "before",
+  "engine": "webkit",
+  "size": "1024x768",
+  "ok": false,
+  "detail": "after the flow: BODY; after the step: BODY",
+  "errors": []
+ },
+ {
+  "item": "A4",
+  "state": "before",
+  "engine": "webkit",
+  "size": "1024x768",
+  "ok": false,
+  "detail": "{\"hidden\":true,\"display\":\"flex\",\"height\":26}",
+  "errors": []
+ },
+ {
+  "item": "A6",
+  "state": "before",
+  "engine": "webkit",
+  "size": "1024x768 standalone",
+  "ok": false,
+  "detail": "Uses: Order store | Used by: Web shop — adds item",
+  "errors": []
+ },
+ {
+  "item": "A6",
+  "state": "before",
+  "engine": "webkit",
+  "size": "1024x768 inline",
+  "ok": false,
+  "detail": "Uses: Order store · | Used by: Web shop ?Open question Five",
+  "errors": []
+ },
+ {
+  "item": "B1",
+  "state": "before",
+  "engine": "webkit",
+  "size": "1024x768",
+  "ok": false,
+  "detail": "risk@505,322 question@506,323",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "before",
+  "engine": "webkit",
+  "size": "900x700 standalone 1 items",
+  "ok": false,
+  "detail": "{\"tag\":\"BODY\",\"pick\":null,\"inside\":false,\"shown\":true,\"top\":0,\"height\":700}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "before",
+  "engine": "webkit",
+  "size": "900x700 standalone 30 items",
+  "ok": false,
+  "detail": "{\"tag\":\"BUTTON\",\"pick\":\"f29\",\"inside\":true,\"shown\":false,\"top\":1657,\"height\":700}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "before",
+  "engine": "webkit",
+  "size": "900x700 inline 1 items",
+  "ok": false,
+  "detail": "{\"tag\":\"BUTTON\",\"pick\":\"f0\",\"inside\":true,\"shown\":true,\"top\":280,\"height\":700}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "before",
+  "engine": "webkit",
+  "size": "900x700 inline 30 items",
+  "ok": false,
+  "detail": "{\"tag\":\"BUTTON\",\"pick\":\"f29\",\"inside\":true,\"shown\":false,\"top\":1239,\"height\":700}",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "webkit",
+  "size": "390x800",
+  "order": "select-then-zoom",
+  "rule": "inv-user-entry",
+  "ok": false,
+  "detail": "select:0 in:0 in:0 in:0 in:0 in:0 out:0 out:0 fit:5",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "webkit",
+  "size": "390x800",
+  "order": "select-then-zoom",
+  "rule": "inv-publish-to-batten",
+  "ok": false,
+  "detail": "select:0 in:0 in:0 in:0 in:0 in:0 out:0 out:0 fit:3",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "webkit",
+  "size": "390x800",
+  "order": "select-then-zoom",
+  "rule": "inv-umf-single-source",
+  "ok": false,
+  "detail": "select:0 in:0 in:0 in:0 in:0 in:0 out:0 out:0 fit:4",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "webkit",
+  "size": "390x800",
+  "order": "select-then-zoom",
+  "rule": "inv-weft-compiler",
+  "ok": false,
+  "detail": "select:0 in:0 in:0 in:0 in:0 in:0 out:0 out:0 fit:1",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "webkit",
+  "size": "390x800",
+  "order": "zoom-then-select",
+  "rule": "inv-user-entry",
+  "ok": false,
+  "detail": "select:0 in:0 in:0 in:0 in:0 in:0 out:0 out:0 fit:0",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "webkit",
+  "size": "390x800",
+  "order": "zoom-then-select",
+  "rule": "inv-publish-to-batten",
+  "ok": false,
+  "detail": "select:0 in:0 in:0 in:0 in:0 in:0 out:0 out:0 fit:0",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "webkit",
+  "size": "390x800",
+  "order": "zoom-then-select",
+  "rule": "inv-umf-single-source",
+  "ok": false,
+  "detail": "select:0 in:0 in:0 in:0 in:0 in:0 out:0 out:0 fit:0",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "before",
+  "engine": "webkit",
+  "size": "390x800",
+  "order": "zoom-then-select",
+  "rule": "inv-weft-compiler",
+  "ok": false,
+  "detail": "select:0 in:0 in:0 in:0 in:0 in:0 out:0 out:0 fit:0",
+  "errors": []
+ },
+ {
+  "item": "A2",
+  "state": "before",
+  "engine": "webkit",
+  "size": "390x800",
+  "ok": false,
+  "detail": "with the step: {\"flow\":\"flow-agent-edit\",\"step\":\"step-edit-1\"}; after the rule: {\"flow\":\"flow-agent-edit\",\"step\":\"step-edit-1\"}",
+  "errors": []
+ },
+ {
+  "item": "A3",
+  "state": "before",
+  "engine": "webkit",
+  "size": "390x800",
+  "ok": false,
+  "detail": "after the flow: BODY; after the step: BODY",
+  "errors": []
+ },
+ {
+  "item": "A4",
+  "state": "before",
+  "engine": "webkit",
+  "size": "390x800",
+  "ok": false,
+  "detail": "{\"hidden\":true,\"display\":\"flex\",\"height\":26}",
+  "errors": []
+ },
+ {
+  "item": "A6",
+  "state": "before",
+  "engine": "webkit",
+  "size": "390x800 standalone",
+  "ok": false,
+  "detail": "Uses: Order store | Used by: Web shop — adds item",
+  "errors": []
+ },
+ {
+  "item": "A6",
+  "state": "before",
+  "engine": "webkit",
+  "size": "390x800 inline",
+  "ok": false,
+  "detail": "Uses: Order store · | Used by: Web shop ?Open question Five",
+  "errors": []
+ },
+ {
+  "item": "B1",
+  "state": "before",
+  "engine": "webkit",
+  "size": "390x800",
+  "ok": false,
+  "detail": "risk@193,355 question@193,355",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "before",
+  "engine": "webkit",
+  "size": "390x800 standalone 1 items",
+  "ok": false,
+  "detail": "{\"tag\":\"BODY\",\"pick\":null,\"inside\":false,\"shown\":true,\"top\":0,\"height\":800}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "before",
+  "engine": "webkit",
+  "size": "390x800 standalone 30 items",
+  "ok": false,
+  "detail": "{\"tag\":\"BUTTON\",\"pick\":\"f29\",\"inside\":true,\"shown\":false,\"top\":1731,\"height\":800}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "before",
+  "engine": "webkit",
+  "size": "390x800 inline 1 items",
+  "ok": false,
+  "detail": "{\"tag\":\"BUTTON\",\"pick\":\"f0\",\"inside\":true,\"shown\":true,\"top\":273,\"height\":800}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "before",
+  "engine": "webkit",
+  "size": "390x800 inline 30 items",
+  "ok": false,
+  "detail": "{\"tag\":\"BUTTON\",\"pick\":\"f29\",\"inside\":true,\"shown\":false,\"top\":1218,\"height\":800}",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "webkit",
+  "size": "1440x900",
+  "order": "select-then-zoom",
+  "rule": "inv-user-entry",
+  "ok": true,
+  "detail": "select:5 in:3 in:3 in:3 in:3 in:3 out:4 out:5 fit:5",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "webkit",
+  "size": "1440x900",
+  "order": "select-then-zoom",
+  "rule": "inv-publish-to-batten",
+  "ok": true,
+  "detail": "select:4 in:2 in:2 in:2 in:2 in:2 out:2 out:4 fit:4",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "webkit",
+  "size": "1440x900",
+  "order": "select-then-zoom",
+  "rule": "inv-umf-single-source",
+  "ok": true,
+  "detail": "select:9 in:4 in:3 in:3 in:3 in:3 out:4 out:9 fit:9",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "webkit",
+  "size": "1440x900",
+  "order": "select-then-zoom",
+  "rule": "inv-weft-compiler",
+  "ok": true,
+  "detail": "select:5 in:4 in:2 in:2 in:2 in:2 out:4 out:5 fit:5",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "webkit",
+  "size": "1440x900",
+  "order": "zoom-then-select",
+  "rule": "inv-user-entry",
+  "ok": true,
+  "detail": "select:3 in:3 in:3 in:3 in:3 in:3 out:4 out:5 fit:5",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "webkit",
+  "size": "1440x900",
+  "order": "zoom-then-select",
+  "rule": "inv-publish-to-batten",
+  "ok": true,
+  "detail": "select:2 in:2 in:2 in:2 in:2 in:2 out:2 out:3 fit:3",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "webkit",
+  "size": "1440x900",
+  "order": "zoom-then-select",
+  "rule": "inv-umf-single-source",
+  "ok": true,
+  "detail": "select:3 in:3 in:3 in:3 in:3 in:3 out:4 out:9 fit:9",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "webkit",
+  "size": "1440x900",
+  "order": "zoom-then-select",
+  "rule": "inv-weft-compiler",
+  "ok": true,
+  "detail": "select:2 in:2 in:2 in:2 in:2 in:2 out:4 out:5 fit:5",
+  "errors": []
+ },
+ {
+  "item": "A2",
+  "state": "after",
+  "engine": "webkit",
+  "size": "1440x900",
+  "ok": true,
+  "detail": "with the step: {\"flow\":\"flow-agent-edit\",\"step\":\"step-edit-1\"}; after the rule: {}",
+  "errors": []
+ },
+ {
+  "item": "A3",
+  "state": "after",
+  "engine": "webkit",
+  "size": "1440x900",
+  "ok": true,
+  "detail": "after the flow: flow-agent-edit; after the step: step-edit-1",
+  "errors": []
+ },
+ {
+  "item": "A4",
+  "state": "after",
+  "engine": "webkit",
+  "size": "1440x900",
+  "ok": true,
+  "detail": "{\"hidden\":true,\"display\":\"none\",\"height\":0}",
+  "errors": []
+ },
+ {
+  "item": "A6",
+  "state": "after",
+  "engine": "webkit",
+  "size": "1440x900 standalone",
+  "ok": true,
+  "detail": "Used by: Web shop — adds item | Connected: Cart – Order store",
+  "errors": []
+ },
+ {
+  "item": "A6",
+  "state": "after",
+  "engine": "webkit",
+  "size": "1440x900 inline",
+  "ok": true,
+  "detail": "Used by: Web shop · | Connected: Cart – Order store ?Open question Five",
+  "errors": []
+ },
+ {
+  "item": "B1",
+  "state": "after",
+  "engine": "webkit",
+  "size": "1440x900",
+  "ok": true,
+  "detail": "risk@533,287 question@534,273",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "after",
+  "engine": "webkit",
+  "size": "1440x900 standalone 1 items",
+  "ok": true,
+  "detail": "{\"tag\":\"BUTTON\",\"pick\":null,\"inside\":true,\"shown\":true,\"top\":160,\"height\":900}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "after",
+  "engine": "webkit",
+  "size": "1440x900 standalone 30 items",
+  "ok": true,
+  "detail": "{\"tag\":\"BUTTON\",\"pick\":null,\"inside\":true,\"shown\":true,\"top\":160,\"height\":900}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "after",
+  "engine": "webkit",
+  "size": "1440x900 inline 1 items",
+  "ok": true,
+  "detail": "{\"tag\":\"DIV\",\"pick\":null,\"inside\":true,\"shown\":true,\"top\":311,\"height\":900}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "after",
+  "engine": "webkit",
+  "size": "1440x900 inline 30 items",
+  "ok": true,
+  "detail": "{\"tag\":\"DIV\",\"pick\":null,\"inside\":true,\"shown\":true,\"top\":0,\"height\":900}",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "webkit",
+  "size": "1024x768",
+  "order": "select-then-zoom",
+  "rule": "inv-user-entry",
+  "ok": true,
+  "detail": "select:5 in:1 in:1 in:1 in:1 in:1 out:3 out:5 fit:5",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "webkit",
+  "size": "1024x768",
+  "order": "select-then-zoom",
+  "rule": "inv-publish-to-batten",
+  "ok": true,
+  "detail": "select:3 in:2 in:1 in:1 in:1 in:1 out:2 out:3 fit:3",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "webkit",
+  "size": "1024x768",
+  "order": "select-then-zoom",
+  "rule": "inv-umf-single-source",
+  "ok": true,
+  "detail": "select:5 in:2 in:2 in:2 in:2 in:2 out:2 out:5 fit:5",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "webkit",
+  "size": "1024x768",
+  "order": "select-then-zoom",
+  "rule": "inv-weft-compiler",
+  "ok": true,
+  "detail": "select:4 in:3 in:1 in:1 in:1 in:1 out:3 out:4 fit:4",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "webkit",
+  "size": "1024x768",
+  "order": "zoom-then-select",
+  "rule": "inv-user-entry",
+  "ok": true,
+  "detail": "select:1 in:1 in:1 in:1 in:1 in:1 out:1 out:1 fit:1",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "webkit",
+  "size": "1024x768",
+  "order": "zoom-then-select",
+  "rule": "inv-publish-to-batten",
+  "ok": true,
+  "detail": "select:1 in:1 in:1 in:1 in:1 in:1 out:1 out:1 fit:1",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "webkit",
+  "size": "1024x768",
+  "order": "zoom-then-select",
+  "rule": "inv-umf-single-source",
+  "ok": true,
+  "detail": "select:2 in:2 in:2 in:2 in:2 in:2 out:2 out:5 fit:5",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "webkit",
+  "size": "1024x768",
+  "order": "zoom-then-select",
+  "rule": "inv-weft-compiler",
+  "ok": true,
+  "detail": "select:1 in:1 in:1 in:1 in:1 in:1 out:3 out:4 fit:4",
+  "errors": []
+ },
+ {
+  "item": "A2",
+  "state": "after",
+  "engine": "webkit",
+  "size": "1024x768",
+  "ok": true,
+  "detail": "with the step: {\"flow\":\"flow-agent-edit\",\"step\":\"step-edit-1\"}; after the rule: {}",
+  "errors": []
+ },
+ {
+  "item": "A3",
+  "state": "after",
+  "engine": "webkit",
+  "size": "1024x768",
+  "ok": true,
+  "detail": "after the flow: flow-agent-edit; after the step: step-edit-1",
+  "errors": []
+ },
+ {
+  "item": "A4",
+  "state": "after",
+  "engine": "webkit",
+  "size": "1024x768",
+  "ok": true,
+  "detail": "{\"hidden\":true,\"display\":\"none\",\"height\":0}",
+  "errors": []
+ },
+ {
+  "item": "A6",
+  "state": "after",
+  "engine": "webkit",
+  "size": "1024x768 standalone",
+  "ok": true,
+  "detail": "Used by: Web shop — adds item | Connected: Cart – Order store",
+  "errors": []
+ },
+ {
+  "item": "A6",
+  "state": "after",
+  "engine": "webkit",
+  "size": "1024x768 inline",
+  "ok": true,
+  "detail": "Used by: Web shop · | Connected: Cart – Order store ?Open question Five",
+  "errors": []
+ },
+ {
+  "item": "B1",
+  "state": "after",
+  "engine": "webkit",
+  "size": "1024x768",
+  "ok": true,
+  "detail": "risk@505,282 question@506,269",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "after",
+  "engine": "webkit",
+  "size": "900x700 standalone 1 items",
+  "ok": true,
+  "detail": "{\"tag\":\"BUTTON\",\"pick\":null,\"inside\":true,\"shown\":true,\"top\":411,\"height\":700}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "after",
+  "engine": "webkit",
+  "size": "900x700 standalone 30 items",
+  "ok": true,
+  "detail": "{\"tag\":\"BUTTON\",\"pick\":null,\"inside\":true,\"shown\":true,\"top\":411,\"height\":700}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "after",
+  "engine": "webkit",
+  "size": "900x700 inline 1 items",
+  "ok": true,
+  "detail": "{\"tag\":\"DIV\",\"pick\":null,\"inside\":true,\"shown\":true,\"top\":236,\"height\":700}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "after",
+  "engine": "webkit",
+  "size": "900x700 inline 30 items",
+  "ok": true,
+  "detail": "{\"tag\":\"DIV\",\"pick\":null,\"inside\":true,\"shown\":true,\"top\":0,\"height\":700}",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "webkit",
+  "size": "390x800",
+  "order": "select-then-zoom",
+  "rule": "inv-user-entry",
+  "ok": true,
+  "detail": "select:5 in:3 in:1 in:1 in:1 in:1 out:1 out:1 fit:5",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "webkit",
+  "size": "390x800",
+  "order": "select-then-zoom",
+  "rule": "inv-publish-to-batten",
+  "ok": true,
+  "detail": "select:4 in:2 in:2 in:1 in:1 in:1 out:1 out:1 fit:4",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "webkit",
+  "size": "390x800",
+  "order": "select-then-zoom",
+  "rule": "inv-umf-single-source",
+  "ok": true,
+  "detail": "select:9 in:4 in:3 in:2 in:2 in:1 out:2 out:2 fit:9",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "webkit",
+  "size": "390x800",
+  "order": "select-then-zoom",
+  "rule": "inv-weft-compiler",
+  "ok": true,
+  "detail": "select:5 in:4 in:2 in:2 in:1 in:1 out:1 out:2 fit:5",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "webkit",
+  "size": "390x800",
+  "order": "zoom-then-select",
+  "rule": "inv-user-entry",
+  "ok": true,
+  "detail": "select:1 in:1 in:1 in:1 in:1 in:1 out:2 out:3 fit:5",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "webkit",
+  "size": "390x800",
+  "order": "zoom-then-select",
+  "rule": "inv-publish-to-batten",
+  "ok": true,
+  "detail": "select:1 in:1 in:1 in:1 in:1 in:1 out:1 out:2 fit:4",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "webkit",
+  "size": "390x800",
+  "order": "zoom-then-select",
+  "rule": "inv-umf-single-source",
+  "ok": true,
+  "detail": "select:2 in:2 in:2 in:2 in:2 in:2 out:2 out:3 fit:9",
+  "errors": []
+ },
+ {
+  "item": "A1",
+  "state": "after",
+  "engine": "webkit",
+  "size": "390x800",
+  "order": "zoom-then-select",
+  "rule": "inv-weft-compiler",
+  "ok": true,
+  "detail": "select:1 in:1 in:1 in:1 in:1 in:1 out:1 out:2 fit:5",
+  "errors": []
+ },
+ {
+  "item": "A2",
+  "state": "after",
+  "engine": "webkit",
+  "size": "390x800",
+  "ok": true,
+  "detail": "with the step: {\"flow\":\"flow-agent-edit\",\"step\":\"step-edit-1\"}; after the rule: {}",
+  "errors": []
+ },
+ {
+  "item": "A3",
+  "state": "after",
+  "engine": "webkit",
+  "size": "390x800",
+  "ok": true,
+  "detail": "after the flow: flow-agent-edit; after the step: step-edit-1",
+  "errors": []
+ },
+ {
+  "item": "A4",
+  "state": "after",
+  "engine": "webkit",
+  "size": "390x800",
+  "ok": true,
+  "detail": "{\"hidden\":true,\"display\":\"none\",\"height\":0}",
+  "errors": []
+ },
+ {
+  "item": "A6",
+  "state": "after",
+  "engine": "webkit",
+  "size": "390x800 standalone",
+  "ok": true,
+  "detail": "Used by: Web shop — adds item | Connected: Cart – Order store",
+  "errors": []
+ },
+ {
+  "item": "A6",
+  "state": "after",
+  "engine": "webkit",
+  "size": "390x800 inline",
+  "ok": true,
+  "detail": "Used by: Web shop · | Connected: Cart – Order store ?Open question Five",
+  "errors": []
+ },
+ {
+  "item": "B1",
+  "state": "after",
+  "engine": "webkit",
+  "size": "390x800",
+  "ok": true,
+  "detail": "risk@193,315 question@193,310",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "after",
+  "engine": "webkit",
+  "size": "390x800 standalone 1 items",
+  "ok": true,
+  "detail": "{\"tag\":\"BUTTON\",\"pick\":null,\"inside\":true,\"shown\":true,\"top\":384,\"height\":800}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "after",
+  "engine": "webkit",
+  "size": "390x800 standalone 30 items",
+  "ok": true,
+  "detail": "{\"tag\":\"BUTTON\",\"pick\":null,\"inside\":true,\"shown\":true,\"top\":384,\"height\":800}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "after",
+  "engine": "webkit",
+  "size": "390x800 inline 1 items",
+  "ok": true,
+  "detail": "{\"tag\":\"DIV\",\"pick\":null,\"inside\":true,\"shown\":true,\"top\":229,\"height\":800}",
+  "errors": []
+ },
+ {
+  "item": "B4",
+  "state": "after",
+  "engine": "webkit",
+  "size": "390x800 inline 30 items",
+  "ok": true,
+  "detail": "{\"tag\":\"DIV\",\"pick\":null,\"inside\":true,\"shown\":true,\"top\":0,\"height\":800}",
+  "errors": []
+ }
+]

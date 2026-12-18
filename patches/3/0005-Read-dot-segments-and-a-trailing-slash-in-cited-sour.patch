@@ -1,0 +1,105 @@
+From 14385ba0b2bd3a7c7ab1fe49bbef1add711383c9 Mon Sep 17 00:00:00 2001
+From: Chris Teceno <96085297+ChrisTeceno@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 11:06:00 -0600
+Subject: [PATCH 5/7] Read dot segments and a trailing slash in cited source
+ paths, and leave patterns unchecked
+
+src/./index.ts is now found, src/index.ts/ is no longer found as a folder, and
+a pattern such as src/[ab].ts is reported as not checked instead of missing.
+---
+ .../CONTRACT-083-visual-vocabulary.md         |  4 ++--
+ src/node/source-paths.ts                      | 20 ++++++++++++-------
+ tests/node/source-paths.test.ts               | 12 +++++++++++
+ 3 files changed, 27 insertions(+), 9 deletions(-)
+
+diff --git a/docs/contracts/CONTRACT-083-visual-vocabulary.md b/docs/contracts/CONTRACT-083-visual-vocabulary.md
+index 5e11db3..77f2d7b 100644
+--- a/docs/contracts/CONTRACT-083-visual-vocabulary.md
++++ b/docs/contracts/CONTRACT-083-visual-vocabulary.md
+@@ -296,9 +296,9 @@ and gives each cited text one status:
+ 
+ | Status | Meaning |
+ |---|---|
+-| `found` | A file or folder with that path exists at the commit. A trailing `:12`, `:12-20` or `#part` is ignored |
++| `found` | A file or folder with that path exists at the commit. A trailing `:12`, `:12-20` or `#part` is ignored, and so are `.` segments and doubled slashes (`src/./index.ts` is `src/index.ts`). A trailing slash needs a folder |
+ | `missing` | The text reads as a repository path and nothing is there |
+-| `not-checked` | The text does not read as one (free text, an address, an absolute path, a pattern, a bare name that is not at the top, or a first folder the repository does not have and no file extension); `reason` says which |
++| `not-checked` | The text does not read as one (free text, an address, an absolute path, a pattern such as `src/*.ts` or `src/[ab].ts` unless a file has exactly that name, a trailing slash on a file, a bare name that is not at the top, or a first folder the repository does not have and no file extension); `reason` says which |
+ 
+ The result is advisory: `artifacts[]` is free text and a visual stays valid whatever it
+ reports. The check reads local git objects only, starts no shell, does not fetch, and
+diff --git a/src/node/source-paths.ts b/src/node/source-paths.ts
+index fac42c3..44429c2 100644
+--- a/src/node/source-paths.ts
++++ b/src/node/source-paths.ts
+@@ -37,18 +37,22 @@ function git(repository:string,args:string[]):Promise<{ok:boolean;out:string;err
+  });
+ }
+ 
+-function classify(artifact:string,known:ReadonlySet<string>):Pick<SourcePathEntry,'status'|'path'|'reason'> {
+- const tidy=(text:string)=>text.replace(/^(?:\.\/)+/,'').replace(/\/+$/,'');
++function classify(artifact:string,known:ReadonlySet<string>,folders:ReadonlySet<string>):Pick<SourcePathEntry,'status'|'path'|'reason'> {
++ // dot segments and doubled slashes read as the path without them; a leading `/` is kept, so that it still reads as not relative
++ const tidy=(text:string)=>(text.startsWith('/')?'/':'')+text.split('/').filter(part=>part&&part!=='.').join('/');
+  const whole=tidy(artifact.trim());
+  // `file.ts:12`, `file.ts:12-20` and `file.md#part` cite a place in a file
+  const path=tidy(whole.replace(/#.*$/,'').replace(/(?::\d+(?:[-:]\d+)*)$/,''));
+- for(const candidate of [whole,path])if(known.has(candidate))return {status:'found',path:candidate};
++ // a trailing slash names a folder
++ const folder=/\/$/.test(artifact.trim());
++ for(const candidate of [whole,path])if(known.has(candidate)&&(!folder||folders.has(candidate)))return {status:'found',path:candidate};
+  const skip=(reason:string)=>({status:'not-checked' as const,reason});
++ if(folder&&known.has(path))return skip('Names a folder, but this is a file.');
+  if(!path)return skip('No path.');
+  if(/\s/.test(path))return skip('Free text.');
+  if(/^[a-z][a-z0-9+.-]*:/i.test(path))return skip('An address or label, not a path in the repository.');
+  if(/^[/~]/.test(path)||path.split('/').includes('..'))return skip('Not relative to the top of the repository.');
+- if(/[*?{}<>|\\]/.test(path))return skip('A pattern, not one path.');
++ if(/[*?[\]{}<>|\\]/.test(path))return skip('A pattern, not one path.');
+  if(!path.includes('/'))return skip('A bare name that is not at the top of the repository.');
+  const first=path.slice(0,path.indexOf('/'));
+  // without a known top folder, only `folder/file.ext` reads as a path; `team/area` and `example.com/page.html` do not
+@@ -68,12 +72,14 @@ export async function checkSourcePaths(document:Document,options:SourcePathOptio
+  const commit=await git(repository,['rev-parse','--verify','--quiet',revision+'^{commit}']);
+  if(!commit.ok)return fail('SOURCE_PATH_REVISION','No commit '+JSON.stringify(revision)+' in this repository.');
+  const id=commit.out.trim();
+- const tree=await git(repository,['ls-tree','-r','-t','-z','--name-only','--full-tree',id]);
++ const tree=await git(repository,['ls-tree','-r','-t','-z','--full-tree',id]);
+  if(!tree.ok)return fail('SOURCE_PATH_REPOSITORY',tree.error);
+- const known=new Set(tree.out.split('\0').filter(Boolean));
++ // each record is `<mode> <type> <object>\t<path>`; a folder is a tree, or a submodule
++ const records=tree.out.split('\0').filter(Boolean).flatMap(record=>{const m=/^\d+ (\w+) \w+\t([\s\S]*)$/.exec(record);return m?[{type:m[1]!,path:m[2]!}]:[];});
++ const known=new Set(records.map(r=>r.path)),folders=new Set(records.filter(r=>r.type!=='blob').map(r=>r.path));
+  const entries:SourcePathEntry[]=[];
+  for(const list of ['groups','nodes','edges'] as const)(visual[list]??[]).forEach((item,i)=>(item.artifacts??[]).forEach((artifact,j)=>{
+-  entries.push({sourcePath:`/extensions/umf.visual/${list}/${i}/artifacts/${j}`,artifact,...classify(artifact,known)});
++  entries.push({sourcePath:`/extensions/umf.visual/${list}/${i}/artifacts/${j}`,artifact,...classify(artifact,known,folders)});
+  }));
+  return {ok:true,commit:id,entries};
+ }
+diff --git a/tests/node/source-paths.test.ts b/tests/node/source-paths.test.ts
+index a144315..d874abd 100644
+--- a/tests/node/source-paths.test.ts
++++ b/tests/node/source-paths.test.ts
+@@ -37,6 +37,18 @@ describe('source path check',()=>{
+   expect(await statuses(['shop/src/later.ts'])).toEqual({'shop/src/later.ts':'found'});
+   expect(await statuses(['shop/src/later.ts'],'first')).toEqual({'shop/src/later.ts':'missing'});
+  });
++ it('reads dot segments and a trailing slash the way a path is read, and does not call a pattern missing',async()=>{
++  expect(await statuses(['shop/./src/cart.ts','shop/src/./cart.ts:12','./shop/./src/','shop//src/cart.ts','shop/src/.//'])).toEqual({
++   'shop/./src/cart.ts':'found','shop/src/./cart.ts:12':'found','./shop/./src/':'found','shop//src/cart.ts':'found','shop/src/.//':'found'});
++  // a trailing slash names a folder: a file is not found by it, and a path that is nowhere stays missing
++  expect(await statuses(['shop/src/cart.ts/','shop/src/gone/'])).toEqual({'shop/src/cart.ts/':'not-checked','shop/src/gone/':'missing'});
++  const result=await checkSourcePaths(doc(['shop/src/cart.ts/']),{repository:repo,revision:'HEAD'});
++  expect(result).toMatchObject({ok:true,entries:[{status:'not-checked',reason:'Names a folder, but this is a file.'}]});
++  // a pattern or a set of names is unchecked, unless a file with exactly that name is there
++  expect(await statuses(['shop/src/[ac]art.ts','shop/src/c[a]rt.ts','shop/src/cart.ts[0]','pages/[id].tsx','pages/[slug].tsx'])).toEqual({
++   'shop/src/[ac]art.ts':'not-checked','shop/src/c[a]rt.ts':'not-checked','shop/src/cart.ts[0]':'not-checked','pages/[id].tsx':'found','pages/[slug].tsx':'not-checked'});
++  expect(await statuses(['/shop/src/cart.ts','/./shop/src/cart.ts'])).toEqual({'/shop/src/cart.ts':'not-checked','/./shop/src/cart.ts':'not-checked'});
++ });
+  it('does not call free text missing',async()=>{
+   const free=['Checkout team','https://example.com/a/b.ts','s3://bucket/key.json','mailto:shop@example.com','/etc/hosts','~/notes.md','../other/file.ts','shop/**/*.ts','orders.daily_totals','payments/checkout','example.com/docs/page.html','C:\\shop\\a.ts'];
+   expect(Object.values(await statuses(free))).toEqual(free.map(()=>'not-checked'));
+-- 
+2.55.0
+
