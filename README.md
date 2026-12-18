@@ -72,6 +72,14 @@ if (drawing.ok) console.log(drawing.svg, drawing.elementMap);
 Copy the files exposed under `@documentdrivendx/umf-visual/renderers/lini/assets/*` to the served `runtimeBaseUrl`.
 Browser execution needs a secure context, Fetch, Web Crypto and WebAssembly; the loader verifies the runtime hashes.
 
+To list cited `artifacts[]` paths that do not exist at a git revision, call the Node-only, advisory check:
+
+```ts
+import {checkSourcePaths} from '@documentdrivendx/umf-visual/source-paths';
+const report = await checkSourcePaths(doc, {repository: '.', revision: 'HEAD'});
+if (report.ok) console.log(report.entries.filter(entry => entry.status === 'missing'));
+```
+
 ## Native interchange
 
 ```ts

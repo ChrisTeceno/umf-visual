@@ -48,6 +48,7 @@ import {observeGoogleSlides,planGoogleSlidesExport} from '@documentdrivendx/umf-
 import {hostDigest,admitHostObservation} from '@documentdrivendx/umf-visual/reconciliation';
 import {planEditableMiroExport} from '@documentdrivendx/umf-visual/miro/editable';
 import {compilePresentation} from '@documentdrivendx/umf-visual/presentation';
+import {checkSourcePaths} from '@documentdrivendx/umf-visual/source-paths';
 import {renderLiniPresentation} from '@documentdrivendx/umf-visual/renderers/lini';
 if(typeof renderLiniPresentation!=='function')throw Error('Installed public Lini renderer is missing');
 const doc=createVisualDocument({id:'consumer',kind:'flow',form:'network',question:'Does installation work?',nodes:[{id:'n',label:'Installed consumer'}]});
@@ -173,6 +174,7 @@ for(const entry of profileCases.filter(p=>p.format==='mermaid'||p.document.exten
 }
 let unknownProfileRefused=false;try{unknownProfileRefused=!exportVisual(profileCases[2].document,{format:'mermaid',profile:'umf.visual.mermaid.unknown/999'}).ok;}catch{unknownProfileRefused=true;}
 if(!unknownProfileRefused)throw Error('Unknown packed-consumer profile was accepted');
+const refusedRevision=await checkSourcePaths(doc,{repository:'.',revision:'--all'});if(refusedRevision.ok||refusedRevision.diagnostics[0]?.code!=='SOURCE_PATH_REVISION')throw Error('Installed source path check accepted an option as a revision');
 console.log(JSON.stringify({installed:true,valid:report.valid,complete:report.complete,interchange:['dot','mermaid','lini'],portableAdapters:['excalidraw','powerpoint','google-slides','reconciliation','miro/editable'],fullProfileCases:fullCases.length,annotatedProfiles:profileCases.map(p=>p.profile),annotatedSources:['helix-request','catalog-canary-flow'],processRoleVersion:'1.4.0',annotations:true,unknownProfileRefused:true}));`);
 const types=Bun.spawn([resolve('node_modules/.bin/tsc'),'--ignoreConfig','--allowJs','--checkJs','--noEmit','--module','ESNext','--moduleResolution','Bundler','--target','ES2022','--skipLibCheck','consumer.mjs'],{cwd:consumer,stdout:'inherit',stderr:'inherit'});
 if(await types.exited)throw Error('Installed consumer declarations failed');

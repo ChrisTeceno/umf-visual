@@ -23,3 +23,9 @@ test('portable ZIP/XML dependencies are confined to the PowerPoint adapter',()=>
  }
  expect(boundaryIssues("import x from 'node:fs';",'src/adapters/powerpoint/package.ts')).toHaveLength(1);
 });
+test('Node APIs are confined to the source path check, which no portable module imports',()=>{
+ const source="import {execFile} from 'node:child_process';";
+ expect(boundaryIssues(source,'src/node/source-paths.ts')).toEqual([]);
+ for(const file of ['src/index.ts','src/extensions/visual/index.ts','src/presentation/index.ts','src/node/other.ts'])expect(boundaryIssues(source,file)).toHaveLength(1);
+ expect(boundaryIssues("export * from '../node/source-paths';",'src/presentation/index.ts')).toContain('Portable source cannot depend on Node-only modules');
+});

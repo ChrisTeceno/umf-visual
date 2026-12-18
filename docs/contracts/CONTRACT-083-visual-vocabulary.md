@@ -286,6 +286,25 @@ Native adapter subset limits and loss policies are independent of vocabulary siz
 | `editVisual(document, update)` | Requires complete interpretation before and after (`UNSAFE_EDIT`, `INVALID_EDIT`); input unchanged |
 | `visualForms` | The kind-to-forms table |
 
+### Source path check
+
+`checkSourcePaths(document, {repository, revision})`, exported by the Node-only
+`./source-paths` entry, is an opt-in check of `artifacts[]` on groups, nodes, and
+edges. Validation and the renderers never call it, and no portable entry imports it.
+It resolves `revision` to a commit in the local git repository, returns that commit,
+and gives each cited text one status:
+
+| Status | Meaning |
+|---|---|
+| `found` | A file or folder with that path exists at the commit. A trailing `:12`, `:12-20` or `#part` is ignored |
+| `missing` | The text reads as a repository path and nothing is there |
+| `not-checked` | The text does not read as one (free text, an address, an absolute path, a pattern, a bare name that is not at the top, or a first folder the repository does not have and no file extension); `reason` says which |
+
+The result is advisory: `artifacts[]` is free text and a visual stays valid whatever it
+reports. The check reads local git objects only, starts no shell, does not fetch, and
+refuses a revision that starts with `-` (`SOURCE_PATH_REVISION`) or a directory
+outside a git repository (`SOURCE_PATH_REPOSITORY`).
+
 ## Examples
 
 `fixtures/visual/inventory/` holds one document per visuals-inventory row with a target kind,

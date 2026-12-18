@@ -43,6 +43,7 @@ There is no hosted service or database. The library runs inside its consumer.
 | src/interchange | Portable native parsing, mapping, source companions and export | CONTRACT-086 | Local visual API, public @umf/core, local shared helpers | Native engines, renderer APIs, host APIs, sibling source |
 | src/presentation | Native drawing-source compilation and visible-view mapping | CONTRACT-089; ./presentation | Public visual/core types, portable local helpers | Native engines, filesystem, Node/Bun APIs, interchange behavior changes |
 | src/renderers/lini | Optional browser execution of the pinned Lini runtime | CONTRACT-089; ./renderers/lini | Portable compiler, browser Fetch/Web Crypto/Blob/WASM, inert XML parser | Node/Bun APIs, eager native initialization, editable interchange claims |
+| src/node | Opt-in check of cited source paths in a local git repository | CONTRACT-083; ./source-paths | Public visual/core types, Node child_process, local git | Any import from portable source, network, shell strings |
 | src/index.ts | Package export boundary | Visual and interchange APIs | Local visual and interchange modules | Broad core re-exports |
 | scripts | Build, catalog generation and verification | Package scripts; CONTRACT-085 data | Bun, Node tooling, TypeScript API, Playwright, native engines | Import into portable source |
 | microsite/ | Static catalog discovery and comparison | CONTRACT-085 consumer | Generated JSON and relative native SVG assets | Native runtimes, server secrets, portable core internals |

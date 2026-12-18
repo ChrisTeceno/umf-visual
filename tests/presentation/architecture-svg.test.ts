@@ -2,7 +2,7 @@
 import {describe,expect,it} from 'bun:test';
 import {readFileSync} from 'node:fs';
 import {SaxesParser} from 'saxes';
-import {chromium} from 'playwright';
+import {chromium,type Browser,type Page} from 'playwright';
 import {architectureLinkTarget,resolveArchitectureMaturity} from '../../src/presentation/architecture-maturity';
 import type {Document} from '@umf/core';
 import {createVisualDocument,inspectVisual,getVisual,visualForms,type Visual} from '../../src/extensions/visual';
@@ -22,9 +22,9 @@ const overlaps=(a:Rect,b:Rect,pad=0)=>a.x0<b.x1+pad&&b.x0<a.x1+pad&&a.y0<b.y1+pa
 const segments=(layout:ArchLayout)=>layout.routes.flatMap(r=>r.points.slice(1).map((q,i)=>({route:r,a:r.points[i]!,b:q})));
 const segRect=(s:{a:[number,number];b:[number,number]})=>rect(Math.min(s.a[0],s.b[0]),Math.min(s.a[1],s.b[1]),Math.abs(s.a[0]-s.b[0]),Math.abs(s.a[1]-s.b[1]));
 
-/** Every geometric rule the drawing promises, checked on any layout. */
-function expectClean(layout:ArchLayout,strict=true){
- if(strict)expect(layout.warnings).toEqual([]);
+/** Every geometric rule the drawing promises, checked on any layout. `warnings` are the only ones a strict layout may list. */
+function expectClean(layout:ArchLayout,strict=true,warnings:string[]=[]){
+ if(strict)expect(layout.warnings).toEqual(warnings);
  const boxes=layout.boxes.map(b=>({b,r:rect(b.x,b.y,b.w,b.h)}));
  // boxes never overlap, and lie inside their zone and inside the canvas
  for(const[i,p]of boxes.entries()){
@@ -323,7 +323,9 @@ describe('architecture SVG',()=>{
   expect(eco.svg).toContain('data-reveal="on-focus"');
   expect(eco.svg).toContain('data-edge="studio--batten"');
   expect(eco.svg).not.toContain('uxb-legend');
-  const intl=draw(aiqInt());wellFormed(intl.svg);expectClean(intl.layout,true);
+  const intl=draw(aiqInt());wellFormed(intl.svg);
+  // this fixture asks for an order in three zones that the search does not keep
+  expectClean(intl.layout,true,['surface','workers','backing'].map(zone=>'Zone "'+zone+'" does not follow its layout.order; order: preserve (1.6.0) keeps it'));
   expect(intl.layout.hasPlanned).toBe(true);
   expect(intl.svg).toContain('Planned / experimental link');
  });
@@ -654,6 +656,579 @@ describe('architecture SVG',()=>{
    await browser.close();
   }
  },45_000);
+ it('wraps a long source path inside the inspector',async()=>{
+  const path='services/storefront/src/checkout/application/handlers/payment_authorisation_requested_handler.ts';
+  const v:Visual={id:'long-path',kind:'flow',form:'architecture',question:'q',groups:[{id:'z',label:'Zone',role:'zone',tier:1}],
+   nodes:[{id:'shop',label:'Web shop',group:'z',attributes:[{label:'Entry point',value:path}],artifacts:[path]}]};
+  const page=renderArchitectureHtml(createVisualDocument(v,'test:long-path','1.6.0'),{mode:'standalone'});
+  expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+  const browser=await chromium.launch({headless:true});
+  try{
+   for(const width of [1000,390]){
+    const tab=await browser.newPage({viewport:{width,height:900}});
+    await tab.setContent(page.html,{waitUntil:'load'});
+    await tab.locator('.uxb-node[data-id="shop"]').click();
+    const fit=await tab.evaluate(()=>{const panel=document.getElementById('arch-inspector')!.getBoundingClientRect();return {inside:[...document.querySelectorAll('#arch-inspector .arch-chip,#arch-inspector .arch-facet-val')].map(el=>el.getBoundingClientRect().right<=panel.right),page:document.documentElement.scrollWidth<=innerWidth};});
+    expect(fit.inside.length).toBeGreaterThanOrEqual(2);
+    expect(fit.inside.every(Boolean)).toBe(true);
+    expect(fit.page).toBe(true);
+    await tab.close();
+   }
+  }finally{await browser.close();}
+ },30_000);
+ it('keeps the inspector beside the drawing in a wide window and docks it under the drawing in a narrow one',async()=>{
+  const page=renderArchitectureHtml(portal(),{mode:'standalone'});
+  expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+  const browser=await chromium.launch({headless:true});
+  try{
+   const open=async(width:number,height=900)=>{const tab=await browser.newPage({viewport:{width,height}});await tab.setContent(page.html,{waitUntil:'load'});return tab;};
+   const measure=(tab:Awaited<ReturnType<typeof open>>)=>tab.evaluate(()=>{
+    const card=document.querySelector('.arch-canvas-card')!.getBoundingClientRect(),panel=document.getElementById('arch-inspector')!,at=panel.getBoundingClientRect(),box=document.querySelector('.uxb-node[data-id="cms"]')!.getBoundingClientRect();
+    return {drawing:document.querySelector('.arch-view svg')!.getBoundingClientRect().width,pageScrolls:document.documentElement.scrollWidth>innerWidth,beside:at.left>=card.right,below:at.top>=card.bottom,free:document.body.getBoundingClientRect().width-card.width-at.width,
+     panelTop:at.top,panelBottom:at.bottom,panelHeight:at.height,panelScrolls:panel.scrollHeight>panel.clientHeight,boxPlace:[Math.round(box.left+scrollX),Math.round(box.top+scrollY)],boxBottom:box.bottom};
+   });
+   for(const width of [1200,1280,1440,1920,2560]){
+    const tab=await open(width),before=await measure(tab);
+    expect(before.beside).toBe(true);expect(before.pageScrolls).toBe(false);
+    // margins and the gap are all that is left over
+    expect(before.free).toBeLessThanOrEqual(54);
+    await tab.locator('.uxb-node[data-id="cms"]').click();
+    const after=await measure(tab);
+    expect(after.drawing).toBe(before.drawing);expect(after.boxPlace).toEqual(before.boxPlace);
+    await tab.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));
+    await tab.waitForFunction(()=>document.getElementById('arch-inspector')!.getBoundingClientRect().bottom<=innerHeight);
+    expect((await measure(tab)).panelBottom).toBeGreaterThan(0);
+    await tab.close();
+   }
+   // a long text scrolls inside the column, which still ends at the bottom of the window
+   const long=await open(1280,600);
+   await long.evaluate(()=>{document.getElementById('arch-inspector')!.insertAdjacentHTML('beforeend','<div style="height:2000px"></div>');});
+   const tight=await measure(long);
+   expect(tight.panelScrolls).toBe(true);expect(tight.panelTop).toBeGreaterThanOrEqual(0);expect(tight.panelBottom).toBeLessThanOrEqual(600);
+   // at the end of the page, shorter details under the pointer leave the drawing where it is
+   const low=await open(1024,400);
+   await low.evaluate(()=>{document.getElementById('arch-inspector')!.insertAdjacentHTML('beforeend','<div style="height:600px"></div>');document.querySelector('.uxb-node[data-id="adls"]')!.scrollIntoView({block:'start'});});
+   const still=await low.evaluate(()=>scrollY),last=(await low.locator('.uxb-node[data-id="adls"]').boundingBox())!;
+   await low.mouse.move(last.x+last.width/2,last.y+last.height/2);
+   expect(await low.locator('.arch-insp-title').innerText()).not.toBe(page.views[0]!.title);
+   expect(await low.evaluate(()=>scrollY)).toBe(still);
+   for(const width of [1199,1024,390]){
+    const tab=await open(width),before=await measure(tab);
+    expect(before.below).toBe(true);expect(before.pageScrolls).toBe(false);expect(before.drawing).toBeGreaterThan(width-70);
+    await tab.locator('.uxb-node[data-id="cms"]').click();
+    const after=await measure(tab);
+    expect(after.drawing).toBe(before.drawing);expect(after.boxPlace).toEqual(before.boxPlace);
+    expect(after.panelBottom).toBeLessThanOrEqual(900);expect(after.panelHeight).toBeLessThanOrEqual(360);
+    expect(after.boxBottom).toBeLessThanOrEqual(after.panelTop);
+    await tab.locator('[data-close-details]').click();
+    expect((await measure(tab)).below).toBe(true);expect(await tab.locator('.uxb-node.is-selected').count()).toBe(0);
+    await tab.close();
+   }
+  }finally{await browser.close();}
+ },45_000);
+ it('opens with the whole drawing in view and zooms by button, wheel, and pinch',async()=>{
+  const page=renderArchitectureHtml([portal(),aiqInt()],{mode:'standalone'});
+  expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+  const browser=await chromium.launch({headless:true});
+  try{
+   const open=async(width:number,height:number,touch=false)=>{
+    const context=await browser.newContext({viewport:{width,height},hasTouch:touch,isMobile:touch,acceptDownloads:true}),tab=await context.newPage();
+    await tab.route('https://arch.test/**',route=>route.fulfill({contentType:'text/html',body:page.html}));
+    await tab.goto('https://arch.test/page.html');return tab;
+   };
+   const look=(tab:Page)=>tab.evaluate(()=>{
+    const card=document.querySelector('.arch-canvas-card')!,svg=document.querySelector('.arch-view.is-active svg') as SVGSVGElement,width=svg.getBoundingClientRect().width;
+    return {level:document.querySelector('.arch-zoom-level')!.textContent,width,name:Number.parseFloat(getComputedStyle(svg.querySelector('.uxb-node text')!).fontSize)*width/svg.viewBox.baseVal.width,
+     room:card.clientWidth-20,cardScrolls:card.scrollWidth>card.clientWidth,pageScrolls:document.documentElement.scrollWidth>innerWidth,left:card.scrollLeft,top:card.scrollTop,pageTop:scrollY};
+   });
+   const middle=async(tab:Page,id:string)=>{const b=(await tab.locator('.arch-view.is-active .uxb-node[data-id="'+id+'"]').boundingBox())!;return {x:b.x+b.width/2,y:b.y+b.height/2};};
+   const near=(a:{x:number;y:number},b:{x:number;y:number})=>expect(Math.hypot(a.x-b.x,a.y-b.y)).toBeLessThan(6);
+   for(const [width,height] of [[1440,900],[1024,768],[390,844]] as const){
+    const tab=await open(width,height,width===390),press=(kind:string)=>tab.locator('[data-zoom="'+kind+'"]').click({force:true});
+    const whole=await look(tab),query=tab.url();
+    expect(whole.level).toBe('100%');expect(Math.abs(whole.width-whole.room)).toBeLessThan(1);expect([whole.cardScrolls,whole.pageScrolls]).toEqual([false,false]);
+    await press('out');
+    expect((await look(tab)).width).toBe(whole.width);
+    await press('in');
+    const closer=await look(tab);
+    expect(closer.width).toBeCloseTo(whole.width*1.5,0);expect([closer.cardScrolls,closer.pageScrolls]).toEqual([true,false]);
+    expect(closer.pageTop).toBe(whole.pageTop);
+    for(let i=0;i<8;i++)await press('in');
+    expect((await look(tab)).name).toBeCloseTo(28,0);
+    expect(await tab.locator('[data-zoom="in"]').getAttribute('aria-disabled')).toBe('true');
+    // the zoom stays when something is selected, and the selected box is in view above a docked inspector
+    for(const id of ['users','adls']){
+     await tab.locator('.arch-view.is-active .uxb-node[data-id="'+id+'"]').dispatchEvent('click');
+     const seen=await tab.evaluate(id=>{
+      const box=document.querySelector('.arch-view.is-active .uxb-node[data-id="'+id+'"]')!.getBoundingClientRect(),card=document.querySelector('.arch-canvas-card')!.getBoundingClientRect(),panel=document.getElementById('arch-inspector')!.getBoundingClientRect();
+      return {x:Math.min(box.right,card.right)-Math.max(box.left,card.left),y:Math.min(box.bottom,card.bottom,innerHeight,panel.left>=card.right?innerHeight:panel.top)-Math.max(box.top,card.top,0)};
+     },id);
+     expect(seen.x).toBeGreaterThan(60);expect(seen.y).toBeGreaterThan(40);
+     expect((await look(tab)).name).toBeCloseTo(28,0);
+    }
+    await press('fit');
+    expect(await look(tab)).toMatchObject({level:'100%',width:whole.width,cardScrolls:false,left:0,top:0});
+    // the buttons keep the selected box in view, wherever it is in the drawing, on the way in and out
+    const visible=(id:string)=>tab.evaluate(id=>{
+     const box=document.querySelector('.arch-view.is-active .uxb-node[data-id="'+id+'"]')!.getBoundingClientRect(),card=document.querySelector('.arch-canvas-card')!.getBoundingClientRect(),panel=document.getElementById('arch-inspector')!.getBoundingClientRect(),bar=document.getElementById('arch-zoom')!.getBoundingClientRect();
+     const floor=panel.left>=card.right?innerHeight:Math.min(innerHeight,panel.top),room={w:card.width-24,h:floor-Math.max(card.top,0)-24};
+     const seen={x:Math.min(box.right,card.right)-Math.max(box.left,card.left),y:Math.min(box.bottom,card.bottom,floor)-Math.max(box.top,card.top,0)};
+     return {wide:seen.x>=Math.min(box.width,room.w)-1,high:seen.y>=Math.min(box.height,room.h)-1,clear:box.width>room.w||box.height>room.h||box.right<=bar.left||box.top>=bar.bottom};
+    },id);
+    for(const id of ['users','cdn','cms','partner','adls','tele']){
+     await tab.locator('.arch-view.is-active .uxb-node[data-id="'+id+'"]').dispatchEvent('click');
+     const bar=()=>tab.locator('#arch-zoom').evaluate(el=>Math.round(el.getBoundingClientRect().top)),place=await bar();
+     for(const [at,kind] of ['in','in','in','in','in','out','out','fit'].entries()){
+      await press(kind);
+      expect({id,kind,...await visible(id)}).toEqual({id,kind,wide:true,high:true,clear:true});
+      // the button stays under the finger
+      if(at<3)expect(await bar()).toBe(place);
+     }
+    }
+    // a reader who scrolled away zooms what is on screen
+    for(let i=0;i<4;i++)await press('in');
+    await tab.evaluate(()=>{const card=document.querySelector('.arch-canvas-card')!;card.scrollLeft=0;card.scrollTop=0;});
+    await press('in');
+    expect((await visible('tele')).wide&&(await visible('tele')).high).toBe(false);
+    await tab.keyboard.press('Escape');await press('fit');await tab.evaluate(()=>scrollTo(0,0));
+    expect(tab.url()).toBe(query);
+    await press('in');
+    await tab.locator('[data-view-tab="1"]').click();
+    expect((await look(tab)).level).toBe('100%');
+    await press('in');
+    await tab.setViewportSize({width,height:height-60});
+    expect((await look(tab)).level).toBe('150%');
+    await tab.setViewportSize({width:height,height:width});
+    await tab.waitForFunction(()=>document.querySelector('.arch-zoom-level')!.textContent==='100%');
+    await tab.context().close();
+   }
+   const desk=await open(1440,900),at=await middle(desk,'cms');
+   const save=async()=>{await desk.locator('#arch-download > summary').click();const [file]=await Promise.all([desk.waitForEvent('download'),desk.locator('#arch-download-svg').click()]);return readFileSync(await file.path(),'utf8');};
+   const plain=await save();
+   await desk.mouse.move(at.x,at.y);
+   await desk.mouse.wheel(0,1);
+   expect((await look(desk)).level).toBe('100%');
+   await desk.keyboard.down('Control');await desk.mouse.wheel(0,-100);await desk.keyboard.up('Control');
+   await desk.waitForFunction(()=>document.querySelector('.arch-zoom-level')!.textContent!=='100%');
+   near(await middle(desk,'cms'),at);
+   const zoomed=await look(desk);
+   await desk.mouse.wheel(40,0);
+   await desk.waitForFunction(left=>document.querySelector('.arch-canvas-card')!.scrollLeft>left,zoomed.left);
+   expect((await look(desk)).level).toBe(zoomed.level);
+   expect(await desk.evaluate(()=>['.arch-canvas-card','.arch-header'].map(where=>{const ev=new WheelEvent('wheel',{ctrlKey:true,deltaY:-10,bubbles:true,cancelable:true});document.querySelector(where)!.dispatchEvent(ev);return ev.defaultPrevented;}))).toEqual([true,false]);
+   await desk.mouse.move(2,2);
+   expect(await save()).toBe(plain);
+   const phone=await open(390,844,true),from=await middle(phone,'cms'),cdp=await phone.context().newCDPSession(phone);
+   const touch=(type:'touchStart'|'touchMove'|'touchEnd',gap?:number)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:gap?[{x:from.x-gap,y:from.y,id:1},{x:from.x+gap,y:from.y,id:2}]:[]});
+   await touch('touchStart',15);for(const gap of [20,30,45])await touch('touchMove',gap);await touch('touchEnd');
+   expect((await look(phone)).level).toBe('300%');
+   near(await middle(phone,'cms'),from);
+   expect(await phone.evaluate(()=>visualViewport!.scale)).toBe(1);
+  }finally{await browser.close();}
+ },60_000);
+ describe('line, zone and rule details',()=>{
+  const shop:Visual={id:'shop',kind:'flow',form:'architecture',title:'Web shop',question:'Where does an order go?',takeaway:'Orders are saved first.',
+   groups:[{id:'front',label:'Front',role:'zone',tier:1,summary:'Pages & <i>APIs</i>.',detail:'Behind one load balancer.',artifacts:['ops/front.yaml']},{id:'back',label:'Back',role:'zone',tier:2},{id:'empty',label:'Later',role:'zone',tier:3,summary:'Nothing here yet.'}],
+   nodes:[{id:'web',label:'Web shop',group:'front'},{id:'cart',label:'Cart',group:'front',maturity:'beta'},{id:'store',label:'Order store',group:'back',parts:[{id:'table',label:'Orders table'}],evidence:[{path:'db/orders.sql'}]},{id:'audit',label:'Audit log',group:'back'}],
+   edges:[
+    {id:'save',from:'web',to:'store#table',label:'saves order',kind:'data',summary:'One <b>transaction</b>.',why:'A payment needs an order.',statusLabel:'Live',attributes:[{label:'Timeout',value:'8 s'}],artifacts:['shop/src/save_order.ts'],links:[{label:'Decision',href:'docs/adr/1.md'},{label:'Bad',href:'javascript:alert(1)'}]},
+    {id:'fill',from:'web',to:'cart',label:'adds item'},
+    {id:'log',from:'store',to:'audit',presentation:'implicit',summary:'Written by a trigger.'}
+   ],
+   invariants:[{id:'first',label:'Order first',value:'Always',detail:'Saved as unpaid, then charged.',scope:['save']},{id:'plain',label:'Currency',value:'EUR'},{id:'table-rule',label:'Append only',scope:['table']}]};
+  const doc=()=>createVisualDocument(shop,'test:shop','1.6.0');
+  const render=(mode:'inline'|'standalone')=>{const page=renderArchitectureHtml(doc(),{mode});expect(page.ok).toBe(true);if(!page.ok)throw new Error();return page;};
+  const ids=(tab:Page,selector:string)=>tab.locator(selector).evaluateAll(els=>els.map(el=>el.getAttribute('data-id')).sort());
+  it('selects a line by click in both page modes and shows everything written about it',async()=>{
+   const browser=await chromium.launch({headless:true});
+   try{
+    for(const [mode,panel] of [['standalone','#arch-inspector'],['inline','#arch-detail-text']] as const){
+     const tab=await browser.newPage({viewport:{width:1400,height:900},acceptDownloads:true});
+     await tab.setContent(render(mode).html,{waitUntil:'load'});
+     // a click a few pixels beside the line still finds it
+     const at=await tab.evaluate(()=>{const path=document.querySelector('.uxb-edge[data-id="save"] path') as SVGPathElement,p=path.getPointAtLength(12).matrixTransform(path.getScreenCTM()!);return {x:p.x+4,y:p.y};});
+     await tab.mouse.click(at.x,at.y);
+     const details=tab.locator(panel),text=await details.innerText();
+     for(const part of ['saves order','Web shop → Order store › Orders table','One <b>transaction</b>.','A payment needs an order.','Live','Timeout','8 s','shop/src/save_order.ts','Decision','Bad (not linked)'])expect(text).toContain(part);
+     expect(await details.locator('b').count()).toBe(0);
+     expect(await details.locator('a',{hasText:'Decision'}).getAttribute('href')).toBe('docs/adr/1.md');
+     expect(await details.locator('a',{hasText:'Bad'}).count()).toBe(0);
+     expect(await ids(tab,'.uxb-edge.is-selected')).toEqual(['save']);
+     expect(await ids(tab,'.uxb-node:not(.is-dimmed)')).toEqual(['store','web']);
+     await tab.locator('#arch-download > summary').click();
+     const [download]=await Promise.all([tab.waitForEvent('download'),tab.locator('#arch-download-svg').click()]);
+     expect(readFileSync(await download.path(),'utf8')).not.toContain('uxb-edge-hit');
+     await tab.mouse.click(at.x,at.y);
+     expect(await tab.locator('.uxb-edge.is-selected').count()).toBe(0);
+     // an implicit line has no wire, so it opens from the box it belongs to
+     await tab.locator('.uxb-node[data-id="audit"]').click();
+     await details.locator('[data-edge-pick="log"]').click();
+     expect(await details.innerText()).toContain('Written by a trigger.');
+     expect(await ids(tab,'.uxb-node:not(.is-dimmed)')).toEqual(['audit','store']);
+     await tab.locator('.uxb-node[data-id="web"]').hover();
+     expect(await details.innerText()).toContain('Written by a trigger.');
+     expect(await ids(tab,'.uxb-node:not(.is-dimmed)')).toEqual(['audit','store']);
+     // a line whose end is filtered out cannot stay selected
+     await tab.keyboard.press('Escape');
+     await tab.locator('.uxb-edge-hit[data-id="fill"]').dispatchEvent('click');
+     expect(await ids(tab,'.uxb-edge.is-selected')).toEqual(['fill']);
+     await tab.locator('[data-maturity-stage="beta"]').evaluate(input=>(input as HTMLInputElement).click());
+     expect(await tab.locator('.uxb-edge.is-selected').count()).toBe(0);
+     expect(await tab.locator('.uxb-edge-hit[data-id="fill"]').isVisible()).toBe(false);
+     await tab.close();
+    }
+   }finally{await browser.close();}
+  },45_000);
+  it('selects every box and line by tap on a phone that shows the whole drawing',async()=>{
+   const page=renderArchitectureHtml(portal(),{mode:'standalone'});expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+   const browser=await chromium.launch({headless:true});
+   try{
+    const tab=await (await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true})).newPage();
+    await tab.setContent(page.html,{waitUntil:'load'});
+    const selected=()=>ids(tab,'.uxb-node.is-selected,.uxb-edge.is-selected');
+    for(const id of await ids(tab,'.uxb-node')){await tab.locator('.uxb-node[data-id="'+id+'"]').tap();expect(await selected()).toEqual([id]);}
+    for(const id of await ids(tab,'.uxb-edge')){
+     // the point of the line with the most room around it
+     const at=await tab.evaluate(id=>{
+      document.querySelector('.uxb-edge[data-id="'+id+'"]')!.scrollIntoView({block:'center'});
+      const trace=(el:Element)=>{const path=el as SVGPathElement,length=path.getTotalLength(),to=path.getScreenCTM()!;return Array.from({length:120},(_,i)=>path.getPointAtLength(length*i/119).matrixTransform(to));};
+      const all=[...document.querySelectorAll<SVGPathElement>('.uxb-edge-hit')],own=all.find(el=>el.dataset.id===id)!,others=all.filter(el=>el!==own).flatMap(trace);
+      const free=(p:DOMPoint)=>!document.elementsFromPoint(p.x,p.y).some(el=>el.closest('.uxb-node,.uxb-label,.arch-inspector,.arch-zoom'))?Math.min(...others.map(q=>Math.hypot(p.x-q.x,p.y-q.y))):-1;
+      const best=trace(own).map(p=>({x:p.x,y:p.y,room:free(p)})).sort((a,b)=>b.room-a.room)[0]!;
+      return best;
+     },id);
+     expect(at.room).toBeGreaterThan(1);
+     await tab.touchscreen.tap(at.x,at.y);
+     expect(await selected()).toEqual([id]);
+    }
+    expect(await tab.locator('.arch-zoom-level').textContent()).toBe('100%');
+   }finally{await browser.close();}
+  },60_000);
+  it('keeps a selected line, and what a selected rule is about, in view while the buttons zoom',async()=>{
+   const page=renderArchitectureHtml(createVisualDocument({...shop,edges:[...shop.edges!,{id:'bare',from:'cart',to:'store'}]},'test:shop','1.6.0'),{mode:'standalone'});expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+   const browser=await chromium.launch({headless:true});
+   try{
+    for(const [width,height] of [[1440,900],[390,844]] as const){
+     const tab=await browser.newPage({viewport:{width,height}});
+     await tab.setContent(page.html,{waitUntil:'load'});
+     const line=(id:string)=>tab.locator('.uxb-edge-hit[data-id="'+id+'"]').dispatchEvent('click');
+     const picks:[string,()=>Promise<void>,string][]=[
+      ['label',()=>line('save'),'.uxb-label[data-edge="save"]'],
+      ['wire',()=>line('bare'),'.uxb-edge[data-id="bare"] path'],
+      ['no wire',async()=>{await tab.locator('.uxb-node[data-id="audit"]').dispatchEvent('click');await tab.locator('#arch-inspector [data-edge-pick="log"]').click();},'.uxb-node[data-id="store"],.uxb-node[data-id="audit"]'],
+      ['rule',()=>tab.locator('[data-inv="first"]').click(),'.uxb-label[data-edge="save"],.uxb-node[data-id="web"],.uxb-node[data-id="store"]']];
+     for(const [name,pick,about] of picks){
+      await pick();
+      for(const kind of ['in','in','in','in','in','out','out','fit']){
+       await tab.locator('[data-zoom="'+kind+'"]').click({force:true});
+       const inView=await tab.evaluate(about=>{
+        const card=document.querySelector('.arch-canvas-card')!.getBoundingClientRect(),panel=document.getElementById('arch-inspector')!.getBoundingClientRect(),floor=panel.left>=card.right?innerHeight:Math.min(innerHeight,panel.top);
+        const inside=(x:number,y:number)=>x>card.left&&x<card.right&&y>Math.max(card.top,0)&&y<Math.min(card.bottom,floor);
+        return [...document.querySelectorAll(about)].some(el=>{
+         if(el instanceof SVGPathElement)return Array.from({length:200},(_,i)=>el.getPointAtLength(el.getTotalLength()*i/199).matrixTransform(el.getScreenCTM()!)).some(p=>inside(p.x,p.y));
+         const q=el.getBoundingClientRect();return inside(q.left+q.width/2,q.top+q.height/2);
+        });
+       },about);
+       expect([width,name,kind,inView].join(' ')).toBe([width,name,kind,true].join(' '));
+      }
+      await tab.keyboard.press('Escape');
+     }
+     await tab.close();
+    }
+   }finally{await browser.close();}
+  },45_000);
+  it('reaches lines with the arrow keys and adds no tab stop for them',async()=>{
+   const browser=await chromium.launch({headless:true});
+   try{
+    const tab=await browser.newPage({viewport:{width:1400,height:900}});
+    await tab.setContent(render('standalone').html,{waitUntil:'load'});
+    const focused=()=>tab.evaluate(()=>document.activeElement!.getAttribute('data-id'));
+    expect(await tab.locator('svg [tabindex="0"]').count()).toBe(4);
+    await tab.locator('.uxb-node[data-id="web"]').focus();
+    const walk:(string|null)[]=[];
+    for(let i=0;i<3;i++){await tab.keyboard.press('ArrowRight');walk.push(await focused());}
+    expect(walk).toEqual(['save','fill','web']);
+    await tab.keyboard.press('ArrowLeft');
+    expect(await focused()).toBe('fill');
+    await tab.keyboard.press('ArrowUp');
+    expect(await focused()).toBe('save');
+    expect(await tab.locator('.uxb-edge.is-selected').count()).toBe(0);
+    await tab.keyboard.press('Enter');
+    expect(await ids(tab,'.uxb-edge.is-selected')).toEqual(['save']);
+    expect(await tab.locator('#arch-inspector').innerText()).toContain('A payment needs an order.');
+    expect(await tab.locator('.uxb-edge[data-id="save"]').getAttribute('aria-label')).toBe('Line saves order: Web shop → Order store › Orders table');
+    await tab.keyboard.press('Tab');
+    expect(await focused()).toBe('cart');
+    // a box with no wire leaves the arrow keys to the page
+    await tab.locator('.uxb-node[data-id="audit"]').focus();
+    await tab.keyboard.press('ArrowRight');
+    expect(await focused()).toBe('audit');
+   }finally{await browser.close();}
+  },30_000);
+  it('shows zone and rule text, and a rule can name a line or a part',async()=>{
+   const browser=await chromium.launch({headless:true});
+   try{
+    const tab=await browser.newPage({viewport:{width:1400,height:900}});
+    await tab.setContent(render('standalone').html,{waitUntil:'load'});
+    const details=tab.locator('#arch-inspector');
+    for(const part of ['Where does an order go?','Pages & <i>APIs</i>.','Behind one load balancer.','ops/front.yaml','Nothing here yet.'])expect(await details.innerText()).toContain(part);
+    await tab.locator('.uxb-node[data-id="web"]').click();
+    expect(await details.innerText()).toContain('Behind one load balancer.');
+    await tab.locator('[data-inv="first"]').click();
+    for(const part of ['Order first','Always','Saved as unpaid, then charged.','saves order (Web shop → Order store › Orders table)'])expect(await details.innerText()).toContain(part);
+    expect(await ids(tab,'.uxb-edge.is-hit')).toEqual(['save']);
+    expect(await ids(tab,'.uxb-node:not(.is-dimmed)')).toEqual(['store','web']);
+    await tab.locator('[data-inv="table-rule"]').click();
+    expect(await ids(tab,'.uxb-node:not(.is-dimmed)')).toEqual(['store']);
+    await tab.locator('[data-inv="plain"]').click();
+    expect(await details.innerText()).toContain('Append only');
+   }finally{await browser.close();}
+  },30_000);
+  it('lists what the page still does not show',()=>{
+   const paths=(mode:'inline'|'standalone')=>render(mode).views[0]!.omissions.map(o=>o.sourcePath.replace('/extensions/umf.visual',''));
+   expect(paths('standalone')).toContain('/nodes/2/evidence');
+   expect(paths('standalone')).not.toContain('/groups/2/summary');
+   expect(paths('inline')).toContain('/groups/2/summary');
+   expect(paths('inline')).toContain('/question');
+   expect(paths('inline')).not.toContain('/groups/0/summary');
+  });
+ });
+ it('shows the walkthrough caption and its buttons with the drawing, and a passing pointer keeps the step',async()=>{
+  const page=renderArchitectureHtml([aiqEco(),aiqInt()],{mode:'standalone'});
+  expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+  const inline=renderArchitectureHtml(aiqInt(),{mode:'inline'});
+  expect(inline.ok).toBe(true);if(!inline.ok)throw new Error();
+  const flow=getVisual(aiqInt()).flows!.find(f=>f.id==='flow-agent-edit')!,steps=flow.steps;
+  const browser=await chromium.launch({headless:true});
+  try{
+   const tab=await browser.newPage({viewport:{width:1400,height:900}});
+   await tab.route('https://arch.test/**',route=>route.fulfill({contentType:'text/html',body:route.request().url().includes('inline')?inline.html:page.html}));
+   await tab.goto('https://arch.test/page.html?view=aiq-studio-internals');
+   const details=tab.locator('#arch-inspector'),query=(key:string)=>new URL(tab.url()).searchParams.get(key);
+   const lit=()=>tab.locator('.arch-view.is-active .uxb-node:not(.is-dimmed)').evaluateAll(els=>els.map(el=>el.getAttribute('data-id')));
+   await tab.locator('[data-flow-pick="flow-agent-edit"]').click();
+   expect(await details.innerText()).toContain(flow.title);
+   await details.locator('[data-step-move="1"]').click();
+   expect(query('step')).toBe(steps[0]!.id);
+   expect(await details.innerText()).toContain(steps[0]!.title);
+   expect(await details.locator('[data-step-move="-1"]').isDisabled()).toBe(true);
+   // the button keeps the focus, so Enter goes on
+   await tab.keyboard.press('Enter');
+   expect(query('step')).toBe(steps[1]!.id);
+   expect(await details.innerText()).toContain(steps[1]!.caption!);
+   const panel=(await details.boundingBox())!;
+   expect(panel.y).toBeGreaterThan(0);expect(panel.y+panel.height).toBeLessThanOrEqual(900);
+   const before=await lit(),dimmed=tab.locator('.arch-view.is-active .uxb-node.is-dimmed').first();
+   await dimmed.hover();
+   expect(await lit()).toEqual(before);
+   expect(await details.innerText()).toContain(steps[1]!.caption!);
+   // a step of a zoomed drawing scrolls to its first part and keeps the zoom
+   for(let i=0;i<5;i++)await tab.locator('[data-zoom="in"]').click({force:true});
+   const level=await tab.locator('.arch-zoom-level').textContent();
+   for(const move of ['1','-1']){
+    await details.locator('[data-step-move="'+move+'"]').click();
+    expect(await tab.locator('.arch-zoom-level').textContent()).toBe(level);
+    expect(await tab.evaluate(()=>{const c=document.querySelector('.arch-canvas-card')!.getBoundingClientRect();return [...document.querySelectorAll('.arch-view.is-active .uxb-node:not(.is-dimmed)')].some(el=>{const r=el.getBoundingClientRect();return r.left>=c.left&&r.right<=c.right&&r.top>=Math.max(0,c.top)&&r.bottom<=Math.min(innerHeight,c.bottom);});})).toBe(true);
+   }
+   // and the buttons keep what the step is about in view, on a phone too
+   await tab.locator('[data-zoom="fit"]').click();
+   for(const [width,height] of [[1400,900],[390,844]] as const){
+    await tab.setViewportSize({width,height});await tab.evaluate(()=>scrollTo(0,0));
+    // to the last step and back to the second
+    for(const move of [...steps.slice(2).map(()=>'1'),...steps.slice(2).map(()=>'-1')])for(const kind of [move,'in','in','in','in','fit']){
+     if(kind===move)await details.locator('[data-step-move="'+move+'"]').click();else await tab.locator('[data-zoom="'+kind+'"]').click({force:true});
+     const named=steps.find(s=>s.id===query('step'))!.focus[0]!,first=getVisual(aiqInt()).edges!.find(e=>e.id===named)?.from||named;
+     const seen=await tab.evaluate(first=>{
+      const card=document.querySelector('.arch-canvas-card')!.getBoundingClientRect(),panel=document.getElementById('arch-inspector')!.getBoundingClientRect(),floor=panel.left>=card.right?innerHeight:Math.min(innerHeight,panel.top);
+      // the whole first box of the step, or as much of it as there is room for
+      const top=Math.max(card.top,0),bottom=Math.min(card.bottom,floor);
+      const q=document.querySelector('.arch-view.is-active .uxb-node[data-id="'+first+'"]')!.getBoundingClientRect();
+      return Math.min(q.right,card.right)-Math.max(q.left,card.left)>=Math.min(q.width,card.width-24)-1&&Math.min(q.bottom,bottom)-Math.max(q.top,top)>=Math.min(q.height,bottom-top-24)-1;
+     },first);
+     expect([width,query('step'),kind,seen].join(' ')).toBe([width,query('step'),kind,true].join(' '));
+    }
+   }
+   await tab.setViewportSize({width:1400,height:900});await tab.evaluate(()=>scrollTo(0,0));
+   // a click still opens a box, and closing it returns to the step
+   await dimmed.click();
+   expect(await details.innerText()).not.toContain(steps[1]!.caption!);
+   await details.locator('[data-close-details]').click();
+   expect(await details.innerText()).toContain(steps[1]!.caption!);
+   await details.locator('[data-step-move="-1"]').click();
+   expect(query('step')).toBe(steps[0]!.id);
+   await details.locator('[data-close-details]').click();
+   expect(query('flow')).toBeNull();expect(query('step')).toBeNull();
+   // a link shared before this panel existed opens the same state
+   const link='?view=aiq-studio-internals&flow=flow-agent-edit&step='+steps.at(-1)!.id+'&internals=0&planned=1&hide=beta&details=0&theme=dark';
+   await tab.goto('https://arch.test/page.html'+link);
+   expect(Object.fromEntries(new URL(tab.url()).searchParams)).toEqual(Object.fromEntries(new URLSearchParams(link)));
+   expect(await details.innerText()).toContain(steps.at(-1)!.title);
+   expect(await details.locator('[data-step-move="1"]').isDisabled()).toBe(true);
+   await tab.goto('https://arch.test/inline.html?flow=flow-agent-edit&step='+steps[0]!.id);
+   const strip=tab.locator('#arch-detail-text');
+   expect(await strip.innerText()).toContain(steps[0]!.title);
+   await strip.locator('[data-step-move="1"]').click();
+   expect(await strip.innerText()).toContain(steps[1]!.title);
+  }finally{await browser.close();}
+ },45_000);
+ describe('a tall drawing with a long heading',()=>{
+  // a made-up library: 72 boxes in six zones, in its first view, so its line labels are about 3 px tall on a phone
+  const floors=['Reading','Lending','Catalogue','Archive','Repair','Storage'];
+  const library=(n:number,places:number):Visual=>({id:'library-'+n,kind:'flow',form:'architecture',title:'Library '+n,question:'Where does a book go after it is returned?',
+   takeaway:'A returned book is checked at the desk, sorted by floor, repaired when a page is loose, and only then put back on its shelf. Books that nobody asked for in ten years move to storage, and a reader can still order them from any desk in the building. Newspapers are kept for a year, maps are never lent, and a book from another town goes home with the next van, whatever floor it was read on.',
+   groups:floors.map((label,f)=>({id:'f'+f,label,role:'zone' as const,tier:f+1})),
+   nodes:floors.flatMap((label,f)=>Array.from({length:places},(_,i)=>({id:'b'+f+i,label:label+' desk '+(i+1),detail:'Open on weekdays',group:'f'+f}))),
+   edges:[
+    ...floors.slice(1).flatMap((_,f)=>[0,4,11].filter(i=>i<places).map(i=>({id:'down'+f+i,from:'b'+f+i,to:'b'+(f+1)+i,...(i===4?{}:{label:'cart '+(i+1)})}))),
+    ...floors.flatMap((_,f)=>[1,5].filter(i=>i+1<places).map(i=>({id:'side'+f+i,from:'b'+f+i,to:'b'+f+(i+1),...(i===1?{label:'asks'}:{})})))],
+   flows:['A novel comes back on time','A map needs a new cover','A newspaper moves to storage'].map((title,w)=>({id:'walk'+w,title,steps:floors.map((label,f)=>({id:'walk'+w+f,title:label,caption:'It stops at desk '+(w+1)+'.',focus:['b'+f+w]}))})),
+   invariants:['Loans per reader','Days per loan','Floors','Desks'].map((label,i)=>({id:'fact'+i,label,value:String(10*(i+1))}))});
+  let built='';
+  const html=()=>{if(built)return built;const page=renderArchitectureHtml([12,3,3].map((places,n)=>createVisualDocument(library(n+1,places),'test:library-'+n,'1.6.0')),{mode:'standalone'});expect(page.ok).toBe(true);if(!page.ok)throw new Error();return built=page.html;};
+  const open=async(browser:Browser,width:number,height:number)=>{const tab=await (await browser.newContext({viewport:{width,height},hasTouch:true,isMobile:width<700})).newPage();await tab.setContent(html(),{waitUntil:'load'});return tab;};
+  const box=(id:string)=>'.arch-view.is-active .uxb-node[data-id="'+id+'"]',label=(id:string)=>'.arch-view.is-active .uxb-label[data-edge="'+id+'"]',wire=(id:string)=>'.arch-view.is-active .uxb-edge[data-id="'+id+'"] path';
+  /** Whether the middle of a box or label, or some point of a wire, can be seen, and where the page and the panel are. */
+  const look=(tab:Page,about:string)=>tab.evaluate(about=>{
+   const card=document.querySelector('.arch-canvas-card')!.getBoundingClientRect(),panel=document.getElementById('arch-inspector')!.getBoundingClientRect(),floor=Math.min(innerHeight,panel.top);
+   const inside=(x:number,y:number)=>x>card.left&&x<card.right&&y>Math.max(card.top,0)&&y<Math.min(card.bottom,floor);
+   const el=document.querySelector(about)!,q=el.getBoundingClientRect();
+   const seen=el instanceof SVGPathElement?Array.from({length:200},(_,i)=>el.getPointAtLength(el.getTotalLength()*i/199).matrixTransform(el.getScreenCTM()!)).some(p=>inside(p.x,p.y)):inside(q.left+q.width/2,q.top+q.height/2);
+   return {seen,height:q.height,page:Math.round(scrollY),docked:panel.left<card.right,below:panel.bottom-innerHeight};
+  },about);
+  const lines=[0,2,4].flatMap(f=>['down'+f+'0','down'+f+'4','down'+f+'11','side'+f+'1','side'+f+'5']);
+  const pick=async(tab:Page,about:string)=>{
+   await tab.keyboard.press('Escape');await tab.evaluate(()=>scrollTo(0,0));
+   const edge=about.match(/edge[^"]*"([^"]+)"/)?.[1];
+   if(edge)await tab.locator('.arch-view.is-active .uxb-edge-hit[data-id="'+edge+'"]').dispatchEvent('click');else await tab.locator(about).dispatchEvent('click');
+  };
+  it('shows the selected box or line clear of the docked panel, and keeps it there while the buttons zoom',async()=>{
+   const browser=await chromium.launch({headless:true});
+   try{
+    for(const [width,height] of [[390,844],[390,568],[1024,768]] as const){
+     const tab=await open(browser,width,height),first=await look(tab,label('side01'));
+     if(width===390)expect(first.height).toBeLessThan(4);
+     for(const about of [...[0,1,2,3,4,5].flatMap(f=>[0,5,11].map(i=>box('b'+f+i))),...lines.map(id=>/^down.4$|5$/.test(id)?wire(id):label(id))]){
+      await pick(tab,about);
+      const at=await look(tab,about);
+      expect([width,height,about,'select',at.docked,at.seen,at.below<=0].join(' ')).toBe([width,height,about,'select',true,true,true].join(' '));
+      for(let i=1;i<=3;i++){
+       await tab.locator('[data-zoom="in"]').click({force:true});
+       expect([width,height,about,'zoom',i,(await look(tab,about)).seen].join(' ')).toBe([width,height,about,'zoom',i,true].join(' '));
+      }
+      await tab.locator('[data-zoom="fit"]').click({force:true});
+     }
+     await tab.context().close();
+    }
+   }finally{await browser.close();}
+  },120_000);
+  it('does not shorten the page while the details change under a pointer',async()=>{
+   const browser=await chromium.launch({headless:true});
+   try{
+    const tab=await (await browser.newContext({viewport:{width:1024,height:768}})).newPage();
+    // a browser that lays the page out when the details panel is scrolled to the top scrolls the page if the panel is shorter just then
+    await tab.setContent(html(),{waitUntil:'load'});
+    await tab.evaluate(()=>{
+     const own=Object.getOwnPropertyDescriptor(Element.prototype,'scrollTop')!;
+     (window as unknown as {heights:number[]}).heights=[];
+     Object.defineProperty(Element.prototype,'scrollTop',{...own,set(value:number){(window as unknown as {heights:number[]}).heights.push(document.documentElement.scrollHeight);own.set!.call(this,value);}});
+    });
+    const whole=await tab.evaluate(()=>document.documentElement.scrollHeight);
+    for(const id of ['b10','b11','b20']){
+     const at=await tab.locator(box(id)).boundingBox();
+     await tab.mouse.move(at!.x+at!.width/2,at!.y+at!.height/2);
+     await tab.mouse.move(2,2);
+    }
+    const heights=await tab.evaluate(()=>(window as unknown as {heights:number[]}).heights);
+    expect(heights.length).toBeGreaterThan(0);
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(whole);
+    await tab.context().close();
+   }finally{await browser.close();}
+  },45_000);
+  it('leaves the page where it is when the selected part can be seen already',async()=>{
+   const browser=await chromium.launch({headless:true});
+   try{
+    for(const [width,height] of [[390,844],[390,568],[1024,768]] as const){
+     const tab=await open(browser,width,height);
+     // a little further down, so a taller panel has room as well
+     await pick(tab,box('b10'));await tab.evaluate(()=>scrollBy(0,60));
+     const at=await look(tab,box('b10'));
+     for(const about of [box('b11'),label('side11'),box('b10')]){
+      if(about.includes('node'))await tab.locator(about).dispatchEvent('click');else await tab.locator('.arch-view.is-active .uxb-edge-hit[data-id="side11"]').dispatchEvent('click');
+      expect([width,height,about,await look(tab,about).then(now=>[now.seen,now.page].join())].join(' ')).toBe([width,height,about,[true,at.page].join()].join(' '));
+     }
+     await tab.context().close();
+    }
+   }finally{await browser.close();}
+  },45_000);
+ });
+ it('opens and selects on the inline widget without a page error',async()=>{
+  const page=renderArchitectureHtml(createVisualDocument({id:'inline-select',kind:'flow',form:'architecture',title:'Inline select',question:'Does the widget run?',
+   groups:[{id:'z',label:'Zone',role:'zone',tier:1}],
+   nodes:[{id:'a',label:'A',group:'z'},{id:'b',label:'B',group:'z'}],
+   edges:[{id:'ab',from:'a',to:'b',label:'sends'}]},'test:inline-select','1.6.0'),{mode:'inline'});
+  expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+  const browser=await chromium.launch({headless:true});
+  try{
+   for(const width of [1440,390]){
+    const tab=await (await browser.newContext({viewport:{width,height:800}})).newPage();
+    const errors:string[]=[];
+    tab.on('pageerror',error=>errors.push(error.message));
+    await tab.setContent(page.html,{waitUntil:'load'});
+    await tab.locator('.uxb-node[data-id="a"]').dispatchEvent('click');
+    await tab.locator('.uxb-edge-hit[data-id="ab"]').dispatchEvent('click');
+    expect([width,errors.join()].join(' ')).toBe(width+' ');
+    expect(await tab.locator('.uxb-edge.is-selected,.uxb-edge-hit.is-selected,.uxb-node.is-selected').count()).toBeGreaterThan(0);
+    await tab.context().close();
+   }
+  }finally{await browser.close();}
+ },45_000);
+ it('zooms the drawing on the gesture events of a desktop Safari pinch and does not let the page zoom',async()=>{
+  const page=renderArchitectureHtml(createVisualDocument({id:'gesture',kind:'flow',form:'architecture',title:'Gesture',question:'Does a pinch zoom?',
+   groups:[{id:'z',label:'Zone',role:'zone',tier:1}],
+   nodes:[{id:'a',label:'A',group:'z'},{id:'b',label:'B',group:'z'}],
+   edges:[{id:'ab',from:'a',to:'b',label:'sends'}]},'test:gesture','1.6.0'),{mode:'standalone'});
+  expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+  const browser=await chromium.launch({headless:true});
+  try{
+   const tab=await (await browser.newContext({viewport:{width:1440,height:900}})).newPage();
+   await tab.setContent(page.html,{waitUntil:'load'});
+   const at=await tab.locator('.arch-view.is-active .uxb-node[data-id="a"]').boundingBox();
+   const x=at!.x+at!.width/2,y=at!.y+at!.height/2;
+   // Chromium has no GestureEvent, and the page reads only its scale and position
+   const pinch=await tab.evaluate(([x,y])=>{
+    const card=document.querySelector('.arch-canvas-card')!,node=document.querySelector('.arch-view.is-active .uxb-node[data-id="a"]')!;
+    const send=(type:string,scale:number)=>{const event=Object.assign(new Event(type,{bubbles:true,cancelable:true}),{scale,clientX:x,clientY:y});card.dispatchEvent(event);return event.defaultPrevented;};
+    const before=node.getBoundingClientRect(),prevented=[send('gesturestart',1)];
+    for(const scale of [1.3,1.8,2.4])prevented.push(send('gesturechange',scale));
+    prevented.push(send('gestureend',2.4));
+    const after=node.getBoundingClientRect();
+    return {prevented,level:document.querySelector('.arch-zoom-level')!.textContent,grown:after.width/before.width};
+   },[x,y]);
+   expect(pinch.prevented).toEqual([true,true,true,true,true]);
+   expect(parseInt(pinch.level!)).toBeGreaterThan(200);
+   expect(pinch.grown).toBeGreaterThan(2);
+   await tab.context().close();
+  }finally{await browser.close();}
+ },45_000);
+ it('keeps the open maturity and evidence menu inside the window at every width',async()=>{
+  const page=renderArchitectureHtml(createVisualDocument({id:'menu-width',kind:'flow',form:'architecture',title:'Menu width',question:'Is the menu in view?',
+   evidenceStates:[{id:'verified',label:'Verified trace',mark:'Verified'},{id:'held',label:'Held for review',mark:'Held'}],
+   groups:[{id:'z',label:'Zone',role:'zone',tier:1}],
+   nodes:[{id:'a',label:'A',group:'z',maturity:'beta',evidenceState:'verified'},{id:'b',label:'B',group:'z',evidenceState:'held'}],
+   edges:[{id:'ab',from:'a',to:'b',label:'sends'}]},'test:menu-width','1.7.0'),{mode:'standalone'});
+  expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+  const browser=await chromium.launch({headless:true});
+  try{
+   for(const width of [390,720,800,900,1024,1200,1440]){
+    const tab=await (await browser.newContext({viewport:{width,height:800}})).newPage();
+    await tab.setContent(page.html,{waitUntil:'load'});
+    await tab.locator('#arch-maturity summary').click();
+    const edges=await tab.evaluate(()=>{const box=document.getElementById('arch-maturity-panel')!.getBoundingClientRect();return [Math.round(box.left),Math.round(box.right),innerWidth];});
+    expect([width,edges[0]!>=0,edges[1]!<=edges[2]!].join(' ')).toBe([width,true,true].join(' '));
+    await tab.context().close();
+   }
+  }finally{await browser.close();}
+ },45_000);
  it('filters maturity stages, opens source links, and compacts the canvas',async()=>{
   const ready=createVisualDocument({
    id:'maturity-links',kind:'flow',form:'architecture',title:'Maturity filter',question:'Which components are ready?',audience:'security',
@@ -762,6 +1337,25 @@ describe('architecture SVG',()=>{
   expect(a.parts[0]!.x).toBe(a.parts[2]!.x);
   expect(result.layout.warnings.filter(w=>w.includes('anchor'))).toEqual(['Line "one" cannot show its anchor on part "p1" of "a"','Line "three" cannot show its anchor on part "p3" of "a"']);
   expect(result.approximations.map(a=>a.representation)).toEqual(expect.arrayContaining(result.layout.warnings));
+ });
+ it('warns when a zone does not follow its layout.order and points to order: preserve',()=>{
+  const shop=(order:string[],extra:{order?:'preserve'}={}):Visual=>({id:'hint',kind:'flow',form:'architecture',question:'q',
+   groups:[{id:'top',label:'Top',role:'zone',tier:1,order:'preserve'},{id:'low',label:'Low',role:'zone',tier:2,layout:{kind:'flow',order},...extra}],
+   nodes:[{id:'a',label:'A',group:'top'},{id:'b',label:'B',group:'top'},{id:'c',label:'C',group:'top'},{id:'x',label:'X',group:'low'},{id:'y',label:'Y',group:'low'},{id:'z',label:'Z',group:'low'}],
+   edges:[{id:'ax',from:'a',to:'x'},{id:'by',from:'b',to:'y'},{id:'cz',from:'c',to:'z'}]});
+  const run=(v:Visual)=>{const r=draw(createVisualDocument(v,'test:hint','1.6.0'));return {r,order:r.layout.boxes.filter(b=>b.zone==='low').sort((p,q)=>p.x-q.x).map(b=>b.id)};};
+  const moved=run(shop(['z','y','x'])),warning='Zone "low" does not follow its layout.order; order: preserve (1.6.0) keeps it';
+  expect(moved.order).toEqual(['x','y','z']);
+  expect(moved.r.layout.warnings).toEqual([warning]);
+  expect(moved.r.approximations.map(a=>a.representation)).toEqual([warning]);
+  expect(run(shop(['x','y','z'])).r.layout.warnings).toEqual([]);
+  const held=run(shop(['z','y','x'],{order:'preserve'}));
+  expect(held.order).toEqual(['z','y','x']);
+  expect(held.r.layout.warnings).toEqual([]);
+  // sub-zones come first in a zone whatever its order says
+  const mixed=shop(['x','y','z','sub'],{order:'preserve'});
+  mixed.groups!.push({id:'sub',label:'Sub',role:'zone',parent:'low'});mixed.nodes!.push({id:'s',label:'S',group:'sub'});
+  expect(run(mixed).r.layout.warnings).toEqual(['Zone "low" does not follow its layout.order; sub-zones are drawn before boxes']);
  });
  it('draws nested cloud zones in authored order and anchors a wire to a part',()=>{
   const node=(id:string,label:string,group:string,provider:string,extra:Record<string,unknown>={})=>({id,label,group,provider,...extra});

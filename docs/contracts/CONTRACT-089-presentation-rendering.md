@@ -879,6 +879,8 @@ Layout rules (normative for this renderer):
 2. Boxes of a band are ordered by barycentre sweeps and a deterministic search
    (fixed-seed restarts) so connected boxes overlap in x and lines do not cross.
    A group with `order: preserve` (1.6.0) keeps its authored left-to-right order.
+   A zone's `layout.order` is only the order the search starts from; when the drawing does
+   not follow it the layout lists a warning that points to `order: preserve`.
    Composite `node.parts[]` are laid out strictly inside their owning box. A
    `nodeId#partId` end (1.6.0) is aimed at that part, and the layout lists a
    warning when the drawn end does not single it out.
@@ -915,11 +917,35 @@ Layout rules (normative for this renderer):
 `renderArchitectureHtml(document | documents[], {mode?, width?, compact?, edgeLabels?, showTitle?, title?})`
 wraps one or more `flow/architecture` SVGs in a self-contained, dependency-free,
 light/dark-themeable HTML page (`mode: 'standalone'`, with header invariant pills,
-side component inspector, and named flow switcher) or compact widget
+component inspector, and named flow switcher) or compact widget
 (`mode: 'inline'`, with view tabs, on-focus label pills,
 and bottom dependency detail strip). Both modes show the active view's title and
-takeaway, and a node whose `drilldown` opens another bundled view carries a corner
-mark (↗). The page reads and writes `view`, `flow`,
+takeaway. The standalone page has no width cap, and the drawing takes all the width left
+to it. In a window of 1200 px or more the inspector is a column beside the drawing,
+present before anything is selected. It stays in view while the page scrolls, ends at
+the bottom of the window, and scrolls inside itself when its text is longer. In a
+narrower window the inspector is below the drawing, and while something is selected it
+docks to the bottom edge of the window, at most 40% of its height. In both places
+selecting something changes neither the size of the drawing nor its place on the page,
+and the page scrolls to the selected part when it would be out of view or under the
+docked inspector. Its Close button, Escape, or Reset clears the selection.
+The standalone page first shows the whole width of the drawing with no sideways
+scrolling, at every window width. Zoom out, Zoom in, and Fit buttons stay in view above
+the drawing; a pinch, or Ctrl or Cmd with the wheel, zooms around the fingers or the
+pointer. The buttons keep the selected part or line, or what a
+selected invariant or the active step names, in view, clear of the docked inspector, and
+zoom around the middle of the visible drawing when nothing is selected or the reader has
+scrolled away from the selection. While the inspector is docked the card keeps
+its height and the drawing scrolls inside it, so the page and the buttons stay in place
+unless the selected part is too large for the space above the inspector. The smallest zoom is the
+whole width, and the largest shows a box name at 28 px, or twice the whole width if that
+is larger. A zoomed drawing scrolls inside its card in both directions with a plain wheel
+or one finger, and selecting something scrolls it into view at the same zoom. Opening
+another view or changing the window's width, as turning a phone does, returns to the
+whole width. Zoom is not part of the query string or of any download, and the browser's
+own zoom is untouched outside the drawing. The inline widget has no zoom.
+A node whose `drilldown` opens another
+bundled view carries a corner mark (↗). The page reads and writes `view`, `flow`,
 `step`, `internals` (`0` or `1`), `planned` (`0` or `1`, the `planned` maturity
 stage), `hide` (comma-separated other maturity stages), `details` (`0` for compact canvas), and `theme` (`light` or
 `dark`) on the query string with `history.replaceState`, so a link opens that view,
@@ -936,6 +962,23 @@ Colors follow the page theme (the Light or Dark choice, else the system preferen
 Planned, decided, and unknown items keep dashed borders, and `forbidden` edges stay
 red and dashed. The slide title and subtitle are the view title and takeaway. Speaker
 notes list `view.omissions` and each node summary.
+The flow switcher and its step cards are above the drawing. While a flow or step is
+active and nothing is selected, the details show its title and caption with Previous
+and Next buttons, and the drawing scrolls to the parts in focus. An inline page opened on a
+`flow` and `step` shows the same in its detail strip. An active step keeps its
+highlight while a pointer passes over components; a click selects one, and closing it
+returns to the step.
+In both modes a click, tap, or Enter on a line selects it, and the details show its
+label, ends, `summary`, `why`, `statusLabel`, `attributes[]`, `artifacts[]`, and links.
+Lines are not tab stops: from a focused component the arrow keys move along its visible
+lines and back to it. A line with `presentation: implicit` has no wire; it opens from
+the connection list of either component. The details of a component include its zones'
+`summary`, `detail`, `statusLabel`, `attributes[]`, and `artifacts[]`; the standalone
+overview lists every zone that has any. Selecting an invariant shows its `value`,
+`detail`, and scope, and highlights the components, parts, zones, and lines the scope
+names. The view's omissions list names the authored fields the page does not show
+(`source`, node and edge `evidence`, `icon`, ports, `routing`, and, in inline mode, the
+text of a zone with no component and a `question` the takeaway replaces).
 Both modes offer a maturity filter (one checkbox per stage present
 in the active view, with a live count; turning a stage off hides matching nodes,
 parts, edges, and edges that end on a hidden part, and collapses a zone whose nodes are all hidden), a compact-canvas
@@ -943,7 +986,8 @@ toggle that hides node detail text on the drawing while the inspector keeps it,
 and clickable source-link chips (`target="_blank"` `rel="noopener noreferrer"`)
 for the selected node and its visible incident edges. An address that is not an
 http, https, or mailto URL or a same-site path is shown as unlinked text and
-reported as an omission. The PowerPoint download draws no maturity; it says so in
+reported as an omission. A long source path or attribute value wraps inside the
+inspector. The PowerPoint download draws no maturity; it says so in
 its speaker notes and the view's omissions list it.
 
 The same document always produces the same bytes.
