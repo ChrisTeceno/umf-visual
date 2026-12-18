@@ -1486,7 +1486,7 @@ describe('architecture PPTX download',()=>{
    expect(svg).toContain('<title>Risk: One &lt;b&gt;store&lt;/b&gt;\nRisk: Slow writes</title>');
    expect(layout.legend.items.filter(i=>i.kind==='feedback').map(i=>i.label)).toEqual(['Risk','Open question']);
    const at=(i:number)=>omissions.filter(o=>o.sourcePath.startsWith('/extensions/umf.visual/feedback/'+i)).map(o=>o.sourcePath.split('/feedback/')[1]);
-   expect([0,1,2,3,4].map(at)).toEqual([['0/text'],['1/text'],['2/text'],['3'],['4']]);
+   expect([0,1,2,3,4].map(at)).toEqual([['0/text','0/detail'],['1/text'],['2/text'],['3'],['4']]);
    const plain=draw(doc());
    expect(plain.layout.feedbackMarks).toEqual([]);expect(plain.svg).not.toContain('uxb-feedback');
    expect(plain.svg).toBe(draw(createVisualDocument(base,'test:shop','1.6.0')).svg);

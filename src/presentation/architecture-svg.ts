@@ -299,9 +299,11 @@ export function renderArchitectureSvg(document:Document,options:ArchitectureSvgO
  if(visual.steps?.length)omissions.push({sourcePath:BASE+'/steps',reason:'Walkthrough steps are not drawn by the static architecture SVG.'});
  if(visual.flows?.length)omissions.push({sourcePath:BASE+'/flows',reason:'Named flows are not drawn by the static architecture SVG.'});
  if(visual.invariants?.length)omissions.push({sourcePath:BASE+'/invariants',reason:'Top-level invariants are not drawn by the static architecture SVG.'});
- (visual.feedback??[]).forEach((c,i)=>omissions.push(layout.feedbackMarks.some(m=>m.feedback.includes(c))
-  ?{sourcePath:BASE+'/feedback/'+i+'/text',reason:'The static architecture SVG marks the boxes and lines in scope; the text is a tooltip on the mark.'}
-  :{sourcePath:BASE+'/feedback/'+i,reason:'The feedback item names no drawn box or line, so the static architecture SVG has nothing to mark.'}));
+ (visual.feedback??[]).forEach((c,i)=>{
+  if(!layout.feedbackMarks.some(m=>m.feedback.includes(c))){omissions.push({sourcePath:BASE+'/feedback/'+i,reason:'The feedback item names no drawn box or line, so the static architecture SVG has nothing to mark.'});return;}
+  omissions.push({sourcePath:BASE+'/feedback/'+i+'/text',reason:'The static architecture SVG marks the boxes and lines in scope; the text is a tooltip on the mark.'});
+  if(c.detail)omissions.push({sourcePath:BASE+'/feedback/'+i+'/detail',reason:'The static architecture SVG does not draw the detail of a feedback item, and the tooltip on the mark leaves it out.'});
+ });
  if(visual.annotations?.length)omissions.push({sourcePath:BASE+'/annotations',reason:'Free-text annotations are not drawn by the architecture SVG.'});
  for(const imp of layout.implicitEdges)omissions.push({sourcePath:BASE+'/edges/'+imp.index,reason:'Implicit edge is omitted from static wires and surfaced in interactive focus and text equivalents.'});
  for(const n of visual.nodes??[])if(n.shape&&n.shape!=='rectangle'&&n.shape!=='rounded-rectangle')omissions.push({sourcePath:BASE+'/nodes/'+nodeIndex.get(n.id)+'/shape',reason:'Architecture boxes are rounded rectangles; the declared shape is not drawn.'});

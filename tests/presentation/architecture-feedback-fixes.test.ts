@@ -78,4 +78,15 @@ describe('feedback marks: owner review of #41',()=>{
    expect(new Set(marks.map(m=>m.x+','+m.y)).size).toBe(2);
   }
  });
+ it('reports the detail of a marked feedback item as not drawn in the static SVG, and only when there is one',()=>{
+  const visual:Visual={...two,feedback:[
+   {id:'slow',kind:'risk',text:'Slow',detail:'Every call waits for the cart to answer.',scope:['wc']},
+   {id:'owner',kind:'question',text:'Who owns it?',scope:['wc']},
+   {id:'orphan',kind:'question',text:'Who pays?',detail:'It is about the whole design.'}]};
+  const {omissions,svg}=draw(visual);
+  const feedback=omissions.filter(o=>o.sourcePath.includes('/feedback/')).map(o=>o.sourcePath.split('/feedback/')[1]);
+  expect(feedback).toEqual(['0/text','0/detail','1/text','2']);
+  expect(omissions.find(o=>o.sourcePath.endsWith('/feedback/0/detail'))!.reason).toContain('does not draw the detail');
+  expect(svg).not.toContain('Every call waits');
+ });
 });
