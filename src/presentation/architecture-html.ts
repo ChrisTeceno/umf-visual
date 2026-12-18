@@ -994,9 +994,13 @@ const RUNTIME_SCRIPT=`(function(){
     activeFeedbackId=activeFeedbackId===id?null:id;
     clearSelection();activeInvariantId=null;activeFlowId=null;activeStepId=null;
     renderInvariants();renderFlows();applyHighlight();syncQuery();
-    const host=MODE==='inline'?detailStripEl:inspectorEl;
-    [...host.querySelectorAll('[data-feedback-pick]')].find(btn=>btn.getAttribute('data-feedback-pick')===id)?.focus({preventScroll:true});
     reveal(...pickedParts());
+    // a picked item opens its details above a list that can be long, so the focus goes to them, to their Close button when there is one; closing it returns to the item in the list
+    const host=MODE==='inline'?detailStripEl:inspectorEl;
+    const target=activeFeedbackId?host.querySelector('[data-close-details]')||host:[...host.querySelectorAll('[data-feedback-pick]')].find(btn=>btn.getAttribute('data-feedback-pick')===id);
+    if(!target)return;
+    target.focus({preventScroll:true});
+    target.scrollIntoView({block:'nearest',inline:'nearest'});
   }
 
   function renderDetails(view,focusId){
@@ -1454,7 +1458,7 @@ export function renderArchitectureHtml(input:Document|Document[],options:Archite
  const canvas=`<div class="arch-canvas-card">${rendered.map((r,i)=>`<div class="arch-view${i===0?' is-active':''}" data-view-index="${i}">${r.svg.trim()}</div>`).join('')}</div>`;
  const main=mode==='standalone'
   ?`<section id="arch-flows" class="arch-flows" hidden></section><div class="arch-main"><div class="arch-canvas"><div id="arch-zoom" class="arch-zoom" role="group" aria-label="Zoom the drawing"><button type="button" class="arch-btn" data-zoom="out" aria-label="Zoom out">−</button><span class="arch-zoom-level" role="status">100%</span><button type="button" class="arch-btn" data-zoom="in" aria-label="Zoom in">+</button><button type="button" class="arch-btn" data-zoom="fit" aria-label="Fit the whole drawing">Fit</button></div>${canvas}</div><aside id="arch-inspector" class="arch-inspector" tabindex="-1" aria-live="polite"></aside></div>`
-  :`${canvas}<div class="arch-detail-strip"><div id="arch-detail-text" class="arch-detail-text"></div></div>`;
+  :`${canvas}<div class="arch-detail-strip"><div id="arch-detail-text" class="arch-detail-text" tabindex="-1"></div></div>`;
 
  const script=RUNTIME_SCRIPT
   .replace('/*__PPTX__*/','const buildArchitecturePptx=('+buildArchitecturePptx.toString()+');')

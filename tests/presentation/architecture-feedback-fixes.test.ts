@@ -112,4 +112,35 @@ describe('feedback marks: owner review of #41',()=>{
    }
   }finally{await browser.close();}
  },30_000);
+ it('moves the focus to the details of the feedback item that was picked and shows them, with one item and with thirty',async()=>{
+  const items=(n:number):Visual=>({...two,feedback:Array.from({length:n},(_,i)=>({id:'f'+i,kind:i%2?'question' as const:'risk' as const,text:'Item '+i+' about the line',detail:'Detail '+i+' says more.',scope:['wc']}))});
+  const browser=await chromium.launch({headless:true});
+  try{
+   for(const mode of ['standalone','inline'] as const){
+    for(const n of [1,30]){
+     const page=renderArchitectureHtml(createVisualDocument(items(n),'test:focus','1.8.0'),{mode});expect(page.ok).toBe(true);if(!page.ok)throw new Error();
+     const tab=await browser.newPage({viewport:{width:900,height:700}});
+     await tab.setContent(page.html,{waitUntil:'load'});
+     const panel=mode==='standalone'?'#arch-inspector':'#arch-detail-text',last='f'+(n-1);
+     /** Where the focus is, and whether it is on screen and the title of the picked item is shown in full inside the details. */
+     const state=()=>tab.evaluate(([panel,title])=>{
+      const host=document.querySelector(panel!)!,on=document.activeElement!,rect=(el:Element)=>el.getBoundingClientRect();
+      const shown=(el:Element)=>{const q=rect(el),h=rect(host);return q.top>=0&&q.bottom<=innerHeight&&q.top>=h.top-1&&q.bottom<=h.bottom+1;};
+      const heading=[...host.querySelectorAll('strong,.arch-insp-title')].find(el=>el.textContent===title);
+      return {inside:host.contains(on),pick:on.hasAttribute('data-feedback-pick'),focusShown:rect(on).top<innerHeight&&rect(on).bottom>0&&rect(on).right>0&&rect(on).left<innerWidth,titleShown:Boolean(heading)&&shown(heading!)};
+     },[panel,'Item '+(n-1)+' about the line']);
+     await tab.locator(panel+' [data-feedback-pick="'+last+'"]').focus();
+     await tab.keyboard.press('Enter');
+     expect([mode,n,JSON.stringify(await state())].join(' ')).toBe([mode,n,JSON.stringify({inside:true,pick:false,focusShown:true,titleShown:true})].join(' '));
+     // Enter on the same item again closes it, and the focus stays on that item in the list, in sight; the details of a lone item have no list
+     if(mode==='standalone'&&n===1){expect(await tab.locator(panel+' [data-feedback-pick]').count()).toBe(0);await tab.close();continue;}
+     await tab.locator(panel+' [data-feedback-pick="'+last+'"]').focus();
+     await tab.keyboard.press('Enter');
+     const back=await tab.evaluate(panel=>{const on=document.activeElement!,q=on.getBoundingClientRect(),h=document.querySelector(panel)!.getBoundingClientRect();return [on.getAttribute('data-feedback-pick'),q.top>=0&&q.bottom<=innerHeight&&q.top>=h.top-1&&q.bottom<=h.bottom+1];},panel);
+     expect([mode,n,JSON.stringify(back)].join(' ')).toBe([mode,n,JSON.stringify([last,true])].join(' '));
+     await tab.close();
+    }
+   }
+  }finally{await browser.close();}
+ },60_000);
 });

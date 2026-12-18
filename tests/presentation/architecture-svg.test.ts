@@ -1507,7 +1507,8 @@ describe('architecture PPTX download',()=>{
      for(const part of ['One <b>store</b>','No copy & no restore test.','Order store','saves order (Web shop → Order store)'])expect(await details.innerText()).toContain(part);
      expect(await lit()).toEqual(['store','web']);
      expect(await tab.locator('.uxb-edge.is-hit').evaluateAll(els=>els.map(el=>el.getAttribute('data-id')))).toEqual(['save']);
-     expect(await tab.evaluate(()=>document.activeElement!.getAttribute('data-feedback-pick'))).toBe('one-store');
+     // the focus is in the details of the item, not on the button that was pressed, which can lie far down a long list
+     expect(await tab.evaluate(panel=>{const on=document.activeElement!;return [document.querySelector(panel)!.contains(on),on.hasAttribute('data-feedback-pick')];},panel)).toEqual([true,false]);
      await tab.locator('.uxb-node[data-id="audit"]').hover();
      expect(await lit()).toEqual(['store','web']);
      if(mode==='standalone'){
