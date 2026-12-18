@@ -43,7 +43,7 @@ describe('visual interchange catalogue data', () => {
     expect(schemaDefinition.$defs.evidenceState.required).toEqual(['id','label','mark']);
     expect(schemaDefinition.$defs.maturity.enum).toEqual(['ga','public-preview','beta','private-preview','open','planned']);
     expect(schemaDefinition.$defs.link.required).toEqual(['label','href']);
-    expect(schemaDefinition.$id).toBe('urn:umf:visual:1.7.0');
+    expect(schemaDefinition.$id).toBe('urn:umf:visual:1.8.0');
     expect(schemaDefinition.$defs.attribute).toBeDefined();
     expect(schemaDefinition.$defs.part).toBeDefined();
     expect(schemaDefinition.$defs.invariant).toBeDefined();
