@@ -7,6 +7,7 @@ import type {Document} from '@umf/core';
 import {getVisual} from '../../src/extensions/visual';
 import {renderArchitectureHtml} from '../../src/presentation';
 
+const aiqInt=()=>JSON.parse(readFileSync('fixtures/visual/architecture/aiq-studio-internals.json','utf8')) as Document;
 const aiqEco=()=>JSON.parse(readFileSync('fixtures/visual/architecture/aiq-studio-ecosystem.json','utf8')) as Document;
 const standalone=(doc:Document)=>{const page=renderArchitectureHtml(doc,{mode:'standalone'});expect(page.ok).toBe(true);if(!page.ok)throw new Error(JSON.stringify(page.diagnostics));return page.html;};
 /** A page in a fresh window; `tab.errors` lists what the page threw or logged as an error. */
@@ -16,6 +17,16 @@ async function open(browser:Browser,html:string,width:number,height:number,touch
  tab.on('pageerror',e=>tab.errors.push(String(e)));
  tab.on('console',m=>{if(m.type()==='error')tab.errors.push(m.text());});
  await tab.setContent(html,{waitUntil:'load'});
+ return tab;
+}
+/** The same, at an address, so the page can read and rewrite its own query. */
+async function openAt(browser:Browser,html:string,query:string,width:number,height:number){
+ const tab=await (await browser.newContext({viewport:{width,height}})).newPage() as Page&{errors:string[]};
+ tab.errors=[];
+ tab.on('pageerror',e=>tab.errors.push(String(e)));
+ tab.on('console',m=>{if(m.type()==='error')tab.errors.push(m.text());});
+ await tab.route('https://arch.test/**',route=>route.fulfill({contentType:'text/html',body:html}));
+ await tab.goto('https://arch.test/page.html'+query);
  return tab;
 }
 
@@ -52,4 +63,21 @@ describe('architecture page: owner review of #40',()=>{
    }
   }finally{await browser.close();}
  },120_000);
+ it('clears the walkthrough from the address when a rule is selected, so a shared link opens what the reader saw',async()=>{
+  const html=standalone(aiqInt()),flow=getVisual(aiqInt()).flows![0]!,rule=getVisual(aiqInt()).invariants![0]!;
+  const browser=await chromium.launch({headless:true});
+  try{
+   const tab=await openAt(browser,html,'?view=aiq-studio-internals',1440,900);
+   const query=(key:string)=>new URL(tab.url()).searchParams.get(key);
+   await tab.locator('[data-flow-pick="'+flow.id+'"]').click();
+   await tab.locator('[data-step-pick="'+flow.steps[0]!.id+'"]').click();
+   expect([query('flow'),query('step')]).toEqual([flow.id,flow.steps[0]!.id]);
+   await tab.locator('[data-inv="'+rule.id+'"]').click();
+   expect([query('flow'),query('step'),query('view')]).toEqual([null,null,'aiq-studio-internals']);
+   // a reload of that address opens the drawing without the walkthrough
+   await tab.reload();
+   expect(await tab.locator('#arch-flows .arch-step.is-active').count()).toBe(0);
+   expect(tab.errors).toEqual([]);
+  }finally{await browser.close();}
+ },60_000);
 });

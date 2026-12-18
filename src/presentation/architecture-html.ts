@@ -1088,7 +1088,7 @@ const RUNTIME_SCRIPT=`(function(){
         const id=btn.getAttribute('data-inv');
         activeInvariantId=activeInvariantId===id?null:id;
         clearSelection();activeFlowId=null;activeStepId=null;
-        renderInvariants();renderFlows();applyHighlight();
+        renderInvariants();renderFlows();applyHighlight();syncQuery();
         if(activeInvariantId)reveal(...pickedParts());
       });
     });
