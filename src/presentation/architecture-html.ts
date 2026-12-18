@@ -1137,10 +1137,20 @@ const RUNTIME_SCRIPT=`(function(){
     });
   }
 
+  /** The button the reader is on in a list that is about to be rebuilt, as an attribute name and value to find it again by. */
+  function heldIn(container,names){
+    const on=document.activeElement;
+    return on&&container.contains(on)?names.map(name=>[name,on.getAttribute(name)]).find(pair=>pair[1]!==null)||null:null;
+  }
+  function holdAgain(container,held){
+    if(held)[...container.querySelectorAll('['+held[0]+']')].find(btn=>btn.getAttribute(held[0])===held[1])?.focus({preventScroll:true});
+  }
+
   function renderInvariants(){
     if(!invContainer)return;
     const view=currentView();
     if(!view.invariants.length){invContainer.innerHTML='';return;}
+    const held=heldIn(invContainer,['data-inv']);
     invContainer.innerHTML=view.invariants.map(inv=>{
       const scoped=Boolean(inv.scope?.length),details=scoped||Boolean(inv.detail);
       return '<button type="button" class="arch-inv-pill'+(activeInvariantId===inv.id?' is-active':'')+'" data-inv="'+esc(inv.id)+'" data-scoped="'+scoped+'" data-details="'+details+'">'
@@ -1148,6 +1158,7 @@ const RUNTIME_SCRIPT=`(function(){
         +(inv.value?'<span class="arch-inv-val">'+esc(inv.value)+'</span>':'')
         +'</button>';
     }).join('');
+    holdAgain(invContainer,held);
     invContainer.querySelectorAll('[data-inv]').forEach(btn=>{
       btn.addEventListener('click',()=>{
         if(btn.getAttribute('data-details')!=='true')return;
@@ -1166,7 +1177,7 @@ const RUNTIME_SCRIPT=`(function(){
     if(!view.flows.length){flowsContainer.hidden=true;flowsContainer.innerHTML='';return;}
     flowsContainer.hidden=false;
     // the buttons are rebuilt below, so the one the reader is on is found again by its attribute and value
-    const on=document.activeElement,held=on&&flowsContainer.contains(on)?['data-flow-pick','data-step-pick'].map(name=>[name,on.getAttribute(name)]).find(pair=>pair[1]!==null):null;
+    const held=heldIn(flowsContainer,['data-flow-pick','data-step-pick']);
     const fl=view.flows.find(f=>f.id===activeFlowId)||null;
     let html='<div class="arch-flow-tabs"><span style="font-size:12px;font-weight:600;align-self:center;margin-right:4px">Flows:</span>';
     html+='<button type="button" class="arch-flow-btn'+(!fl?' is-active':'')+'" data-flow-pick="">All components</button>';
@@ -1187,7 +1198,7 @@ const RUNTIME_SCRIPT=`(function(){
       if(fl.invariant)html+='<div class="arch-flow-inv"><strong>Key invariant:</strong> '+esc(fl.invariant)+'</div>';
     }
     flowsContainer.innerHTML=html;
-    if(held)[...flowsContainer.querySelectorAll('['+held[0]+']')].find(btn=>btn.getAttribute(held[0])===held[1])?.focus({preventScroll:true});
+    holdAgain(flowsContainer,held);
     flowsContainer.querySelectorAll('[data-flow-pick]').forEach(btn=>{
       btn.addEventListener('click',()=>{
         const id=btn.getAttribute('data-flow-pick')||null;
